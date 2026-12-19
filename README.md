@@ -27,7 +27,7 @@ Why only G1: in the baseline, G1 failed 33 of 90 runs. Points alone would have p
 ## Method
 
 1. **Sample.** 10 groups picked at random from the 30 groups of the baseline (one group = one case + one agent, 3 answers). 10 groups = 30 answers. The seed and the list are in [sample_groups.md](sample_groups.md).
-2. **Blind human labels.** One human reads each of the 30 answers and the requirement, and records: G1 yes or no, and the invented sentence if yes. The answers are shown under shuffled IDs (A01 to A30). The human does not open the grader's scores or the baseline table while labelling.
+2. **Blind human labels.** One human reads each of the 30 answers and the requirement, and records: G1 yes or no, and the invented sentence if yes. The answers are shown under shuffled IDs (A01 to A30) in a local labelling page ([labelling/label_page.html](labelling/label_page.html), built by [make_label_page.py](make_label_page.py)). The page shows only the key lines of each answer: Expected results, Assumptions and test case titles; the full answer is one tap away. The human does not open the grader's scores or the baseline table while labelling.
 3. **Labels first.** All 30 labels are committed before any comparison. The git history shows the order.
 4. **Measure 1, grader against human.** For each answer: agree, false alarm (grader says G1, human says no) or miss (human says G1, grader says no).
 5. **Measure 2, grader against itself.** The grader is run 3 more times on the same 30 answers, with the same rubric (v1.1) and the same setup as the baseline (one grader per group, 3 answers at once). Count how many G1 verdicts change between runs.
@@ -58,6 +58,7 @@ Whole numbers, not percentages. With 30 answers, a percentage looks more precise
 ## Limits (known before the first label)
 
 - 30 answers. Small sample.
+- The human reads only the key lines of each answer (Expected, Assumptions, test case titles), about 40% of the text. The grader read the full answers. An invented requirement stated only in Steps or Preconditions can be missed by the human.
 - One human labeller, who also wrote the rubric. There is no second opinion on the labels.
 - The labeller saw the baseline results two months ago. Shuffled IDs reduce this, they do not remove it.
 - 3 grader reruns show what happened in those 3 runs. They are not a guarantee of future behaviour.
