@@ -55,6 +55,7 @@ Whole numbers, not percentages. With samples of 20 to 40, a percentage looks mor
 | False alarm (grader says invented, human says no) | 6 of 20 |
 | Random unquoted lines the human calls invented | 9 of 20 |
 | Answers whose G1 verdict changed across 3 grader runs | 2 of 30 (A16: no, yes, yes · A29: yes, no, no) |
+| ... what they have in common | both are borderline lines: A16 says what the screen shows when cancelling, A29 sets a ranking but ties it to an open question. In both, the majority of the 3 runs matches the human label |
 | Second grader (OpenAI, gpt-6-astra): answers marked G1 | 30 of 30 (Opus, majority of 3 runs: 29 of 30; they differ only on A29) |
 | Lines of the 40 that the second grader quoted as invented | 11 (10 of them the same sentence Opus quoted) |
 | ... of those, the human agrees | 6 of 11 |
