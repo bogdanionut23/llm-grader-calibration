@@ -6,7 +6,7 @@ My first repo, [ai-agent-eval-suite](https://github.com/bogdanionut23/ai-agent-e
 
 ![How this repo works: why, sample, blind human labels, three measures, results](docs/grader-story-en.png)
 
-**Status (2026-12-20):** human labels committed first (commit 6f55280), then compared. Measures 1 and 2 done. Measure 3 (second grader) not run yet. The reasons for each disagreement are a first pass, not yet confirmed by the labeller.
+**Status (2026-12-20):** human labels committed first (commit 6f55280), then compared. Measures 1, 2 and 3 done. The reasons for each disagreement are a first pass, not yet confirmed by the labeller.
 
 ## Why this repo exists
 
@@ -50,8 +50,10 @@ Whole numbers, not percentages. With 30 answers, a percentage looks more precise
 | False alarm (grader says invented, human says no) | 6 of 20 |
 | Random unquoted lines the human calls invented | 9 of 20 |
 | Answers whose G1 verdict changed across 3 grader runs | 2 of 30 (A16: no, yes, yes · A29: yes, no, no) |
-| Second grader (OpenAI) agrees with the human | not measured yet |
-| Both graders wrong on the same line | not measured yet |
+| Second grader (OpenAI, gpt-6-astra): answers marked G1 | 30 of 30 (Opus, majority of 3 runs: 29 of 30; they differ only on A29) |
+| Lines of the 40 that the second grader quoted as invented | 11 (10 of them the same sentence Opus quoted) |
+| ... of those, the human agrees | 6 of 11 |
+| Both graders say invented, human says no | 4 lines (R03, R20, R23, R28) + R08 quoted by the second grader only |
 
 Read the third row with care. The grader quotes one invented sentence per answer, and 28 of 30 answers were already G1 in all 3 runs. A line it did not quote is not a "clean" verdict. At answer level, none of these 9 lines turns a pass into a miss.
 
@@ -83,6 +85,8 @@ Random lines the human calls invented:
 | R02 | two-digit year rejected, or interpreted per a documented rule | Rubric unclear: hedged with "or"; the 18+ part follows from the requirement |
 | R10 | no filters: CSV has all 50 customers, one row each | Rubric unclear: follows from the requirement except the file layout |
 | R13 | server recalculates shipping or rejects tampering | Rubric unclear: hedged with "or"; the grader itself called it borderline |
+
+Measure 3 adds weight to the rubric reading: 4 of the 6 false alarms are flagged by both graders, from two vendors. There, the two graders apply the strict rule ("still G1, even when it looks obvious") and the human does not.
 
 First-pass tally of the 15 disagreements: 6 point to the rubric (hedged lines, negative statements, conditions vs triggers), 6 to the human (mostly lines that defer to an open question, which the rubric says are not G1), 3 to the grader.
 
