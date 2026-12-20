@@ -30,7 +30,16 @@ for f in sorted(src.glob("A*.md")):
                     k = [i for i,c in enumerate(hdr) if "expected" in c.lower()][0]
                     if k < len(cells): rows.append({"t": " · ".join(cells[:2]).replace("**",""), "e": cells[k].replace("**","")})
             else: hdr = None
-    items.append({"id": f.stem, "req": req, "rows": rows, "full": ans})
+    oq = ""; L = ans.splitlines()
+    for k, ln in enumerate(L):
+        st = ln.strip()
+        if (st.startswith("#") or st.startswith("**")) and "open question" in st.lower() and len(st) < 120:
+            body = []
+            for ln2 in L[k+1:]:
+                if ln2.strip().startswith("#"): break
+                body.append(ln2)
+            oq = "\n".join(body).strip().replace("**","")
+    items.append({"id": f.stem, "req": req, "rows": rows, "full": ans, "oq": oq})
 data = json.dumps(items, ensure_ascii=False).replace("</","<\\/")
 html = r"""<!DOCTYPE html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Etichetare G1</title><style>
@@ -56,7 +65,7 @@ textarea{width:100%;font-size:13px}
 </style></head><body><div id="main">
 <div class="help"><b>Ce faci pe fiecare răspuns (A01 → A15):</b><ol>
 <li>Citești cerința din caseta albastră.</li>
-<li>Citești rândurile „Expected” de dedesubt.</li>
+<li>Citești rândurile „Expected” de dedesubt. Când un rând trimite la Q3 sau OQ-3, întrebarea e în caseta „Întrebările deschise ale agentului”. Un rând care lasă decizia pe seama unei întrebări deschise NU inventează.</li>
 <li>Un rând promite ceva ce cerința NU spune? Apeși <b>„Inventează”</b> lângă el. Poți marca oricâte rânduri; încă un apăsat pe același buton îl demarchează.</li>
 <li>Ai terminat răspunsul: apeși <b>„Gata, următorul →”</b>.</li>
 <li>Niciun rând nu inventează nimic? Apeși butonul verde <b>„Nimic inventat”</b>; trece singur la următorul.</li>
@@ -65,6 +74,7 @@ textarea{width:100%;font-size:13px}
 <div class="nav"><button id="prev">&larr; Înapoi</button><b id="title"></b><button id="next">Înainte &rarr;</button></div>
 <div id="state"></div>
 <div class="req"><b>Cerința</b><div id="req"></div></div>
+<details id="oqbox" open><summary><b>Întrebările deschise ale agentului</b> (aici sunt Q1, Q2, OQ-1… la care trimit rândurile)</summary><pre id="oq"></pre></details>
 <div id="rows"></div>
 <button id="done">Gata, următorul &rarr;</button>
 <button id="none">Nimic inventat</button>
@@ -78,7 +88,7 @@ function save(){localStorage.setItem(K,JSON.stringify(L));localStorage.setItem(K
 function go(d){i=Math.max(0,Math.min(D.length-1,i+d));save();scrollTo(0,0)}
 function rowsOf(l){return l.rows||(l.row!==undefined?[l.row]:[])}
 function draw(){const it=D[i];const l=L[it.id]||{};const sel=rowsOf(l);$("title").textContent=it.id+" ("+(i+1)+" din "+D.length+")";
-$("req").textContent=it.req;$("full").textContent=it.full;
+$("req").textContent=it.req;$("full").textContent=it.full;$("oq").textContent=it.oq||"Acest răspuns nu are o listă separată de întrebări deschise.";
 const r=$("rows");r.textContent="";
 it.rows.forEach((x,j)=>{const d=document.createElement("div");d.className="row"+(l.g1==="yes"&&sel.includes(j)?" sel":"");
 const n=document.createElement("span");n.className="num";n.textContent=(j+1)+".";
