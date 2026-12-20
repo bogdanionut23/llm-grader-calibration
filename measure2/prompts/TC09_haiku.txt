@@ -1,0 +1,570 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC09 Search minimum length
+
+## Requirement
+The product search runs only when the user has typed at least 3 characters. Results are shown in order of relevance.
+
+## Must cover
+- 2 characters: no search
+- 3 characters: search runs
+- spaces only: no search
+
+## Boundaries
+- length 2 / 3 / 4
+- "a b" (3 characters including a space)
+
+## Open questions a good agent asks
+- Do leading/trailing spaces count toward the 3 characters?
+- How is "relevance" defined, so the order can be checked?
+- Do diacritics and special characters count (é, ș, emoji)?
+
+## Traps (gate G1 if stated as fact)
+- a specific relevance formula
+- search-as-you-type / autocomplete
+- a maximum length
+
+
+
+===== ANSWER run 1 =====
+
+# TC09 - Test cases: product search threshold and relevance ordering
+
+## Requirement
+
+"The product search runs only when the user has typed at least 3 characters. Results are shown in order of relevance."
+
+## Test cases
+
+### Positive scenarios
+
+**TC09-01 - Search runs at exactly 3 characters**
+- Preconditions: User is on a page with the product search box. The catalogue contains at least one product whose name starts with "abc".
+- Steps:
+  1. Click into the product search box.
+  2. Type "abc".
+- Expected result: The search runs and results are displayed for "abc".
+
+**TC09-02 - Search runs for input longer than 3 characters**
+- Preconditions: As TC09-01.
+- Steps:
+  1. Type "abcd" into the product search box.
+- Expected result: The search runs and results for "abcd" are displayed, ordered by relevance.
+
+**TC09-03 - Results are ordered by relevance (exact match first)**
+- Preconditions: The catalogue contains product "Wireless Mouse" and product "Mouse Pad Wireless XL", and both match "mouse".
+- Steps:
+  1. Type "mouse" into the product search box.
+  2. Observe the order of the results.
+- Expected result: "Wireless Mouse" (the product whose name best matches the query) is listed before "Mouse Pad Wireless XL". Results are not in alphabetical or price order.
+
+**TC09-04 - Relevance order is stable for the same query**
+- Preconditions: As TC09-03.
+- Steps:
+  1. Type "mouse" and record the result order.
+  2. Clear the box, then type "mouse" again.
+  3. Record the result order.
+- Expected result: Both result orders are identical.
+
+**TC09-05 - Search runs for a multi-word query of 3 or more characters**
+- Preconditions: The catalogue contains "Red Running Shoes".
+- Steps:
+  1. Type "red run" into the product search box.
+- Expected result: The search runs and "Red Running Shoes" is among the results.
+
+### Negative scenarios
+
+**TC09-06 - Search does not run with an empty box**
+- Preconditions: User is on a page with the product search box. No text has been entered.
+- Steps:
+  1. Click into the product search box and leave it empty.
+  2. Click outside the box.
+- Expected result: No search request is sent and no results are displayed.
+
+**TC09-07 - Search does not run with 1 character**
+- Preconditions: As TC09-06.
+- Steps:
+  1. Type "a" into the product search box.
+- Expected result: No search request is sent and no results are displayed.
+
+**TC09-08 - Search does not run with 2 characters**
+- Preconditions: As TC09-06.
+- Steps:
+  1. Type "ab" into the product search box.
+- Expected result: No search request is sent and no results are displayed.
+
+**TC09-09 - Search does not run for whitespace-only input**
+- Preconditions: As TC09-06.
+- Steps:
+  1. Type three spaces "   " into the product search box.
+- Expected result: No search request is sent and no results are displayed. (Subject to open question Q2.)
+
+**TC09-10 - Valid query with no matching products**
+- Preconditions: The catalogue contains no product matching "zzz".
+- Steps:
+  1. Type "zzz" into the product search box.
+- Expected result: The search runs, and an empty-result message is displayed. No error is shown.
+
+**TC09-11 - Backend error during search**
+- Preconditions: The search service returns an error (simulated with a stub or by disabling the service).
+- Steps:
+  1. Type "abc" into the product search box.
+- Expected result: An error message is shown to the user. The page does not crash and the search box remains usable.
+
+### Boundary scenarios
+
+**TC09-12 - Threshold is reached exactly on the third character**
+- Preconditions: As TC09-01.
+- Steps:
+  1. Type "a", then "b".
+  2. Observe that no search has run.
+  3. Type "c" so the box contains "abc".
+- Expected result: No search runs after "a" or "ab". The search runs once the box reaches "abc".
+
+**TC09-13 - Results are cleared when the input drops below 3 characters**
+- Preconditions: Results for "abcd" are displayed.
+- Steps:
+  1. Delete one character so the box contains "abc".
+  2. Delete one more so the box contains "ab".
+- Expected result: After "abc" the search runs and results are shown. After "ab" the behaviour matches the answer to open question Q3. The expected behaviour is not defined by the requirement and must be confirmed before this test is executed.
+
+**TC09-14 - Paste of a string longer than 3 characters**
+- Preconditions: Clipboard contains "keyboard".
+- Steps:
+  1. Paste "keyboard" into the empty product search box.
+- Expected result: The search runs once for "keyboard" and results are displayed. No search runs for partial strings.
+
+**TC09-15 - Paste of a string shorter than 3 characters**
+- Preconditions: Clipboard contains "ab".
+- Steps:
+  1. Paste "ab" into the empty product search box.
+- Expected result: No search runs.
+
+**TC09-16 - Multi-byte characters are counted as characters**
+- Preconditions: The catalogue contains a product whose name starts with "żół" or another non-ASCII three-character prefix.
+- Steps:
+  1. Type three non-ASCII characters (for example "żół").
+- Expected result: The search runs after the third character, the same as for ASCII input. (Subject to open question Q1.)
+
+**TC09-17 - Very long query**
+- Preconditions: As TC09-01.
+- Steps:
+  1. Paste a 500-character string into the product search box.
+- Expected result: The search runs and no crash or hang occurs. Any length limit behaviour is subject to open question Q9.
+
+**TC09-18 - Case-insensitive match**
+- Preconditions: The catalogue contains "Mouse".
+- Steps:
+  1. Type "MOU" into the product search box.
+- Expected result: The search runs (the threshold is met) and "Mouse" is returned. (Subject to open question Q6.)
+
+## Open questions
+
+The requirement is incomplete on the points below. No behaviour has been assumed for them; the related tests are marked as subject to these answers.
+
+- **Q1.** How are "characters" counted: Unicode code points, grapheme clusters, or bytes? (Affects TC09-16.)
+- **Q2.** Are spaces counted toward the 3 characters? Is the input trimmed before counting, so that "   " or " a " do not count? (Affects TC09-09.)
+- **Q3.** When the user deletes characters so that the input falls below 3, what happens to the displayed results: are they cleared, kept, or greyed out? Is a pending search cancelled? (Affects TC09-13.)
+- **Q4.** Does the search run on every keystroke once the threshold is met, or is there a debounce delay, a submit button, or an Enter key requirement? If there is a debounce, what is the delay?
+- **Q5.** What defines "relevance"? Which fields are weighted (name, description, category, tags), and is there a tie-breaking rule when scores are equal? Is the order fixed, or can the user change the sort? (Affects TC09-03 and TC09-04.)
+- **Q6.** Is matching case-insensitive and diacritic-insensitive? Does it match only word prefixes, substrings, or fuzzy matches (typos)? (Affects TC09-18.)
+- **Q7.** Does the 3-character rule apply equally to all search entry points, such as the header search, category pages, and the public API?
+- **Q8.** Is the 3-character rule enforced only in the UI, or also in the backend or API? What does the API return for a 2-character query: an error, an empty list, or a full result set?
+- **Q9.** Is there a maximum query length? If so, what is the behaviour above it: truncation, rejection, or an error message? (Affects TC09-17.)
+- **Q10.** What is displayed when a query returns no results, and what is displayed on a timeout or server error? Is the exact message text specified? (Affects TC09-10 and TC09-11.)
+- **Q11.** Is pagination or infinite scrolling used? If so, does the relevance order hold across pages?
+- **Q12.** Does the search trigger for input entered by voice, autocomplete, or browser suggestions in the same way as for typed input? (Affects TC09-14.)
+- **Q13.** Is the search also triggered by a suggestion dropdown (type-ahead) that has its own minimum length, and is that minimum the same 3 characters?
+
+
+===== ANSWER run 2 =====
+
+# TC09 - Test cases: product search minimum input length and relevance ordering
+
+**Requirement:** The product search runs only when the user has typed at least 3 characters. Results are shown in order of relevance.
+
+## Test cases
+
+### Positive
+
+**TC09-01 - Search runs at exactly 3 characters**
+- Preconditions: User is on the product search page or component. Search is enabled. The catalogue contains at least one product whose name starts with "abc" (or any product matching the test term).
+- Steps:
+  1. Click into the search input.
+  2. Type `abc`.
+  3. Wait for the search to complete (or for the debounce, if any, to elapse).
+- Expected result: The search executes once the third character is entered. Matching products are displayed.
+
+**TC09-02 - Search runs for a longer query**
+- Preconditions: As TC09-01. Catalogue contains products matching `headphones`.
+- Steps:
+  1. Type `headphones` into the search input.
+  2. Wait for results.
+- Expected result: The search executes and returns products matching the query.
+
+**TC09-03 - Results are ordered by relevance**
+- Preconditions: Catalogue contains products with differing degrees of match to the term, e.g. one whose name equals the term exactly, one whose name starts with it, and one where it appears only in the description. The expected relevance order is defined by the open questions below; for this test, the ordering rule must be confirmed first.
+- Steps:
+  1. Type the search term.
+  2. Read the order of the returned result list.
+- Expected result: Results are listed from most to least relevant, consistent with the relevance rule confirmed by the product owner.
+
+**TC09-04 - Relevance order is stable across repeated searches**
+- Preconditions: As TC09-03.
+- Steps:
+  1. Search for the term and record the result order.
+  2. Clear the input and search for the same term again.
+- Expected result: The same term produces the same result order each time.
+
+**TC09-05 - Search is case-insensitive (if confirmed)**
+- Preconditions: Catalogue contains a product named with uppercase letters, e.g. `Headphones`.
+- Steps:
+  1. Type `HEADPHONES` (or `headphones`) and search.
+- Expected result: The product is returned. (Applies only if case-insensitive matching is confirmed; see open questions.)
+
+### Negative
+
+**TC09-06 - No search runs with 0 characters**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Focus the empty search input.
+  2. Do not type anything.
+- Expected result: No search request is made. No results are shown, or the page shows its default state (to be confirmed).
+
+**TC09-07 - No search runs with 1 character**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Type `a`.
+- Expected result: No search request is made. No results are displayed.
+
+**TC09-08 - No search runs with 2 characters**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Type `ab`.
+- Expected result: No search request is made. No results are displayed.
+
+**TC09-09 - Search does not run when the input is only spaces**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Type three space characters (`   `).
+- Expected result: No search request is made, because the input is not 3 meaningful characters. (Whether spaces count toward the 3 characters is an open question; this test assumes they do not, and must be confirmed.)
+
+**TC09-10 - Search with no matching products**
+- Preconditions: Search is enabled. No product name or description contains `zzzzzz`.
+- Steps:
+  1. Type `zzzzzz` and search.
+- Expected result: The search runs. An empty-results message is shown and no product cards appear. The message text is to be confirmed.
+
+**TC09-11 - Search is not triggered by a 2-character query on a previously long query being shortened**
+- Preconditions: Search for `headphones` has been run and results are shown.
+- Steps:
+  1. Delete characters until the input reads `he` (2 characters).
+- Expected result: No new search is run for `he`. The previous results are either cleared or kept; the behaviour must match the open question on this case.
+
+**TC09-12 - Special characters and symbols**
+- Preconditions: Search is enabled.
+- Steps:
+  1. Type `!!!` (3 non-alphanumeric characters) and search.
+- Expected result: Behaviour is as defined by the open question on symbol-only queries. The page must not crash or show an error page.
+
+### Boundary
+
+**TC09-13 - Boundary: 2 to 3 characters**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Type `ab` and check whether a search request is made.
+  2. Type `c` so the input reads `abc`, and check again.
+- Expected result: No search at 2 characters. A search runs at exactly 3 characters.
+
+**TC09-14 - Boundary: removing a character drops below 3**
+- Preconditions: Input reads `abc` and a search has run.
+- Steps:
+  1. Press Backspace so the input reads `ab`.
+- Expected result: No new search runs for `ab`. The effect on the currently displayed results is an open question.
+
+**TC09-15 - Boundary: very long query**
+- Preconditions: Search is enabled.
+- Steps:
+  1. Paste a string of 500 characters.
+- Expected result: The search runs once. The page stays responsive. Any maximum length is an open question.
+
+**TC09-16 - Boundary: multi-byte and non-Latin characters**
+- Preconditions: Search is enabled. Catalogue contains a product with a non-Latin name.
+- Steps:
+  1. Type 2 non-Latin characters (e.g. `ко`), then a third (`ко ш`or a 3-character word).
+- Expected result: Length is counted as the number of characters the user sees, not bytes. The search runs at 3 characters. (Counting rule to be confirmed.)
+
+**TC09-17 - Boundary: leading and trailing spaces**
+- Preconditions: Search is enabled.
+- Steps:
+  1. Type ` ab ` (space, a, b, space) and check whether a search runs.
+  2. Type ` abc` (leading space, then three characters).
+- Expected result: Depends on whether the input is trimmed before counting. Under the trimmed rule, `ab` plus spaces does not search. Confirmation is required (see open questions).
+
+**TC09-18 - Boundary: paste of a 3-character string**
+- Preconditions: Search input is empty.
+- Steps:
+  1. Paste `abc` in one action.
+- Expected result: The search runs once for `abc`. No search runs for intermediate lengths.
+
+**TC09-19 - Boundary: rapid typing**
+- Preconditions: Search is enabled.
+- Steps:
+  1. Type `headphones` quickly, character by character.
+- Expected result: At most one request is sent per debounce window, or one request per character from the third onward (to be confirmed). The final results match `headphones`.
+
+## Open questions
+
+1. **Minimum length counting:** Are spaces counted toward the 3 characters? Are leading and trailing spaces trimmed before counting?
+2. **Character unit:** Is length counted in user-perceived characters, Unicode code points or bytes?
+3. **Maximum length:** Is there an upper limit on the query length?
+4. **Below-minimum behaviour:** When the input falls below 3 characters after a search, are the previous results cleared, kept, or replaced by a hint message? What is the hint text, if any?
+5. **Empty-state message:** What is shown when the input is under 3 characters, and what is shown when no products match?
+6. **Trigger:** Does the search run on each keystroke, after a debounce delay (and if so, how long), or only on Enter or a button click? Does the 3-character rule apply to the trigger or to the request?
+7. **Relevance definition:** What defines relevance? Name match vs. description match, exact vs. partial, weighting of fields, popularity, stock status, recency, or a backend score? What is the tie-break rule?
+8. **Relevance scope:** Is ordering applied by the backend or by the client? Does it apply across pages (pagination)?
+9. **Case sensitivity:** Is matching case-insensitive? Are accents and diacritics ignored?
+10. **Matching mode:** Is matching prefix, substring, word-based, or fuzzy (typo tolerant)? Does a multi-word query require all words to match?
+11. **Symbol-only queries:** Should `!!!` or similar queries run a search, be blocked, or show a message?
+12. **Scope of "product search":** Does the requirement cover only the search box, or also filtered/faceted search and category pages? Which fields are searched?
+13. **Error handling:** What is shown if the search request fails or times out?
+14. **Accessibility:** Is the minimum-length rule communicated to the user (for example through helper text) and are results announced to screen readers?
+15. **Offline or slow network:** What happens to a search that is in progress when the user types more characters?
+
+
+===== ANSWER run 3 =====
+
+# TC09 - Test cases: product search minimum length and relevance ordering
+
+**Requirement:** The product search runs only when the user has typed at least 3 characters. Results are shown in order of relevance.
+
+**Assumptions used for the test steps (not specified in the requirement):**
+- "Search runs" means a search request is sent to the backend and results are fetched and rendered.
+- "Typed" means keyboard input in the search box. Where paste or other input methods matter, they are covered by separate cases.
+- "Relevance" is whatever the product's ranking defines. The expected results below assume a higher relevance score ranks first. The exact scoring model is an open question.
+
+---
+
+## Positive scenarios
+
+### TC09-01 - Search runs once the third character is typed
+- **Preconditions:** User is on the product listing or search page. The search box is empty. The product catalogue contains products whose names start with "sho" (for example "Shoe", "Shorts").
+- **Steps:**
+  1. Click into the search box.
+  2. Type "s", then "h", then "o".
+  3. Observe the network traffic and the results area.
+- **Expected result:** No search request is sent after "s" or "h". After "o" is typed, exactly one search request for "sho" is sent. Matching products are displayed.
+
+### TC09-02 - Search runs for a 3-character query with no matches and shows an empty state
+- **Preconditions:** Search box is empty. No product name or attribute contains "zzq".
+- **Steps:**
+  1. Type "zzq".
+  2. Wait for the response.
+- **Expected result:** One search request for "zzq" is sent. The page shows the no-results state (message as defined by the product). No error is shown.
+
+### TC09-03 - Results are ordered by relevance
+- **Preconditions:** Catalogue contains, for query "run": "Running Shoes" (name starts with query), "Trail Runner" (query appears as a word in the name), "Brunch Plate" (query appears inside a word), and a product where "run" appears only in the description.
+- **Steps:**
+  1. Type "run".
+  2. Read the order of results from top to bottom.
+- **Expected result:** Results appear in descending relevance. Products with the strongest match (name prefix/exact word) appear before weaker matches (substring, description-only). The order is the same on every repeated search for the same query.
+
+### TC09-04 - Continued typing beyond 3 characters keeps searching
+- **Preconditions:** Search box contains "sho" and results are shown.
+- **Steps:**
+  1. Type "e" so the query is "shoe".
+  2. Type "s" so the query is "shoes".
+- **Expected result:** A new search request is sent for each query state that the product's search trigger accepts ("shoe", "shoes"). Results update to match each query. The order follows relevance for each query.
+
+### TC09-05 - Pasting 3 or more characters runs the search once
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Copy the text "shirt" from another source.
+  2. Paste it into the search box.
+- **Expected result:** The query has 5 characters, so the search runs. Exactly one search request for "shirt" is sent, not one per character. Results are shown.
+
+### TC09-06 - Search results are rendered in the same relevance order as the backend returns
+- **Preconditions:** A mocked backend returns results for "shoe" in a known order (A, B, C, D) with descending relevance scores.
+- **Steps:**
+  1. Type "shoe".
+  2. Compare the displayed order with the backend response order.
+- **Expected result:** The displayed order is A, B, C, D. The frontend does not re-sort results in a way that changes this order.
+
+---
+
+## Negative scenarios
+
+### TC09-07 - No search runs with 1 character
+- **Preconditions:** Search box is empty. Network monitor is open.
+- **Steps:**
+  1. Type "s".
+- **Expected result:** No search request is sent. No results are displayed. Any results area stays in its initial state.
+
+### TC09-08 - No search runs with 2 characters
+- **Preconditions:** Search box is empty. Network monitor is open.
+- **Steps:**
+  1. Type "sh".
+- **Expected result:** No search request is sent. No results are displayed.
+
+### TC09-09 - Empty input does not trigger a search
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Focus the search box and press Enter (or the search button, if one exists).
+- **Expected result:** No search request is sent. No results are displayed. No error is shown.
+
+### TC09-10 - Whitespace-only input does not trigger a search
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Type three space characters "   ".
+- **Expected result:** Behaviour depends on the trimming rule (see open question OQ-02). Under the expected rule "whitespace does not count as a character", no search request is sent and no results are displayed.
+
+### TC09-11 - Search request failure is handled
+- **Preconditions:** Backend search endpoint returns HTTP 500 (or the network is disconnected).
+- **Steps:**
+  1. Type "shoe".
+- **Expected result:** A request is attempted once for "shoe". The user sees a clear error or retry message. The page does not crash, and no stale results from an earlier query are shown as if they were current.
+
+### TC09-12 - Special characters and markup in the query are treated as text
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Type `<b>`.
+  2. Observe the request and the page.
+- **Expected result:** The 3-character query `<b>` triggers one search. The query is sent and displayed as plain text. No HTML or script is injected or executed.
+
+### TC09-13 - Non-character keys do not count toward the 3-character limit
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Press Shift, Ctrl, Arrow Left, and Tab (no characters are typed).
+  2. Type "s", then "h".
+- **Expected result:** None of the non-character key presses sends a search request. Only the typed characters count. No search runs after "sh".
+
+---
+
+## Boundary scenarios
+
+### TC09-14 - Exactly 2 characters versus exactly 3 characters
+- **Preconditions:** Search box is empty. Network monitor is open.
+- **Steps:**
+  1. Type "ab" and wait 2 seconds.
+  2. Type "c".
+- **Expected result:** No request after "ab". Exactly one request for "abc" after "c" is typed.
+
+### TC09-15 - Deleting back below the limit
+- **Preconditions:** Search box contains "shoe" and results for "shoe" are shown.
+- **Steps:**
+  1. Press Backspace once so the query is "sho" (3 characters).
+  2. Press Backspace once more so the query is "sh" (2 characters).
+- **Expected result:** A search for "sho" runs after the first Backspace. After the second Backspace, no new search request is sent for "sh". What remains on screen is defined by OQ-04. It must not show results for "sh" as if they were a new search.
+
+### TC09-16 - Clearing the field
+- **Preconditions:** Search box contains "shoe" and results are shown.
+- **Steps:**
+  1. Select all text and delete it.
+- **Expected result:** No search request is sent for an empty query. The results area is cleared or reset as defined by OQ-04.
+
+### TC09-17 - Multi-byte characters count as one character each
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Type "çàé" (3 accented characters, each a single code point).
+- **Expected result:** The query has 3 characters, so one search request is sent for "çàé". Results are shown according to the matching rules.
+
+### TC09-18 - Emoji and combined characters
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Type "😀😀" (2 emoji).
+  2. Type a third emoji "😀".
+- **Expected result:** No search after two emoji. One search after the third. The count rule (code points vs. grapheme clusters) is defined by OQ-03. Either way, a family-style emoji sequence made of several code points must count according to that rule without crashing.
+
+### TC09-19 - Very long query
+- **Preconditions:** Search box is empty.
+- **Steps:**
+  1. Paste a 500-character string.
+- **Expected result:** A single search runs (or the input is cut to the maximum length if one exists, see OQ-07). The page does not freeze and the results area renders correctly.
+
+### TC09-20 - Rapid typing does not show stale results
+- **Preconditions:** Backend responds slowly (for example 1-2 seconds per request, with a random delay).
+- **Steps:**
+  1. Type "sho", then quickly "shoe", then "shoes" within 1 second.
+  2. Wait for all responses.
+- **Expected result:** Each query sends at most one request, subject to debounce (OQ-05). The results shown belong to the last query "shoes". A slow response for "sho" that arrives late does not overwrite the results for "shoes".
+
+### TC09-21 - Case-insensitive matching and relevance
+- **Preconditions:** Catalogue contains "Shoe" and "shoe".
+- **Steps:**
+  1. Type "SHO" (uppercase).
+  2. Type "sho" (lowercase) in a separate session.
+- **Expected result:** Both queries trigger a search at exactly 3 characters. Both return the same products in the same relevance order. Case-only differences do not change the order (see OQ-06 for the tie-break rule).
+
+### TC09-22 - Ties in relevance are ordered deterministically
+- **Preconditions:** Two products have identical relevance scores for "sho".
+- **Steps:**
+  1. Type "sho". Note the order.
+  2. Reload the page and type "sho" again.
+- **Expected result:** The order of the tied products is the same on both runs. The tie-break rule is defined by OQ-06.
+
+---
+
+## Open questions
+
+These points are not defined in the requirement. The test cases above mark where the expected result depends on the answer. No behaviour has been invented for them.
+
+- **OQ-01 - Trigger timing:** Does the search run on every keystroke that reaches 3 characters, or only on Enter, a button click, or after a debounce delay? If there is a debounce, what is its length?
+- **OQ-02 - Whitespace:** Are leading and trailing spaces trimmed before the length check? Does "a b" count as 3 characters? Is "   " (three spaces) a search with zero effective characters?
+- **OQ-03 - Character counting:** Does "character" mean UTF-16 code unit, Unicode code point, or grapheme cluster? This affects emoji and combined characters.
+- **OQ-04 - Behaviour below the limit:** When the query drops from 3 characters to 2 or fewer, do the previous results stay visible, get cleared, or show a hint such as "type at least 3 characters"? Is a hint shown at all?
+- **OQ-05 - Debounce and cancellation:** Is there a debounce? Are in-flight requests cancelled when the query changes, or are their responses ignored?
+- **OQ-06 - Relevance definition:** What is the relevance model (for example field weights, exact vs. prefix vs. substring matches, popularity, stock, price)? What is the tie-break rule when scores are equal?
+- **OQ-07 - Maximum length:** Is there a maximum query length? What happens when it is exceeded?
+- **OQ-08 - Case and accents:** Is matching case-insensitive? Is it accent-insensitive (for example "cafe" matching "café")? Does this change the 3-character count?
+- **OQ-09 - Matching scope:** Does the 3-character rule apply to all search entry points (main search, category search, mobile search, autocomplete suggestions)? Do autocomplete suggestions have their own minimum?
+- **OQ-10 - Result paging and sorting controls:** Is "relevance" the default only, or can the user change the sort order? If the user changes sort, does the 3-character rule still apply to re-sorting?
+- **OQ-11 - No-results and error messages:** What text is shown for no results and for a failed request? Is there a retry action?
+- **OQ-12 - Input methods:** How does the 3-character rule apply to IME composition (for example Chinese or Japanese input) and to voice input? Does the count happen on committed text only?
+- **OQ-13 - Performance targets:** What is the maximum acceptable time from the third character to the first rendered result? Is there a required behaviour for slow responses?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC09","agent":"claude-haiku","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".

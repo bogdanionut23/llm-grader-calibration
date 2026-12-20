@@ -6,7 +6,7 @@ My first repo, [ai-agent-eval-suite](https://github.com/bogdanionut23/ai-agent-e
 
 ![How this repo works: why, sample, blind human labels, three measures, results](docs/grader-story-en.png)
 
-**Status:** method written. No labels and no results yet. This file was committed before any labelling started. The labelling method changed on 2026-12-20 (40 single lines instead of 30 full answers), still before any label.
+**Status (2026-12-20):** human labels committed first (commit 6f55280), then compared. Measures 1 and 2 done. Measure 3 (second grader) not run yet. The reasons for each disagreement are a first pass, not yet confirmed by the labeller.
 
 ## Why this repo exists
 
@@ -46,12 +46,45 @@ Whole numbers, not percentages. With 30 answers, a percentage looks more precise
 
 | Result | Count |
 |---|---|
-| Agree | not measured yet |
-| False alarm (of 20 grader lines) | not measured yet |
-| Possible miss (of 20 random lines) | not measured yet |
-| G1 verdicts that changed across 3 grader runs | not measured yet |
+| Grader lines the human agrees with | 14 of 20 |
+| False alarm (grader says invented, human says no) | 6 of 20 |
+| Random unquoted lines the human calls invented | 9 of 20 |
+| Answers whose G1 verdict changed across 3 grader runs | 2 of 30 (A16: no, yes, yes · A29: yes, no, no) |
 | Second grader (OpenAI) agrees with the human | not measured yet |
-| Both graders wrong on the same answer | not measured yet |
+| Both graders wrong on the same line | not measured yet |
+
+Read the third row with care. The grader quotes one invented sentence per answer, and 28 of 30 answers were already G1 in all 3 runs. A line it did not quote is not a "clean" verdict. At answer level, none of these 9 lines turns a pass into a miss.
+
+### Every disagreement, one line
+
+Reasons are a first pass (Claude, from the rubric text), not yet confirmed by the labeller. Key: [key/rows40_key.csv](key/rows40_key.csv). Labels: [labelling/labels40.csv](labelling/labels40.csv).
+
+False alarms (grader: invented, human: no):
+
+| Line | Expected (short) | Reason |
+|---|---|---|
+| R03 | search runs once the 3rd character is entered | Rubric unclear: "runs only when 3+ characters" is a condition; a trigger on the 3rd character is one reading of it |
+| R09 | empty date of birth is flagged as required | Human wrong by the rubric: what the user sees is not in the requirement |
+| R17 | results listed from most to least relevant | Grader wrong: the line restates the requirement |
+| R20 | no pending registration, no verification email sent | Rubric unclear: negative statements about things the requirement never mentions |
+| R23 | DOB is stored | Human wrong by the rubric: what is stored is not in the requirement |
+| R28 | exact name match listed first | Human wrong by the rubric: the requirement does not define relevance |
+
+Random lines the human calls invented:
+
+| Line | Expected (short) | Reason |
+|---|---|---|
+| R21 | error message announced to assistive technology | Grader missed the line (answer still G1 on another sentence) |
+| R31 | an age error is shown | Grader missed the line (answer still G1 on another sentence) |
+| R16 | behaviour per Q2, no server error | Human wrong by the rubric: the line defers to an open question |
+| R18 | rejected or interpreted as documented (Q5) | Human wrong by the rubric: the line defers to an open question |
+| R27 | result per OQ-4 | Human wrong by the rubric: the line defers to an open question |
+| R01 | no duplicate download, or second click ignored (OQ-8) | Rubric unclear: hedged with "or" and an open question |
+| R02 | two-digit year rejected, or interpreted per a documented rule | Rubric unclear: hedged with "or"; the 18+ part follows from the requirement |
+| R10 | no filters: CSV has all 50 customers, one row each | Rubric unclear: follows from the requirement except the file layout |
+| R13 | server recalculates shipping or rejects tampering | Rubric unclear: hedged with "or"; the grader itself called it borderline |
+
+First-pass tally of the 15 disagreements: 6 point to the rubric (hedged lines, negative statements, conditions vs triggers), 6 to the human (mostly lines that defer to an open question, which the rubric says are not G1), 3 to the grader.
 
 ## Out of scope
 

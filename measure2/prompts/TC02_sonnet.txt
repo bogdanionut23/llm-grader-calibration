@@ -1,0 +1,469 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC02 Discount code
+
+## Requirement
+At checkout a customer can enter one discount code. A valid code gives 10% off orders of 50 EUR or more. Codes expire at 23:59 on their end date. Codes are not case-sensitive.
+
+## Must cover
+- valid code on an order of exactly 50 EUR: 10% off
+- valid code on 49.99 EUR: rejected or no discount
+- expired code: rejected
+- code typed in lower case and mixed case: accepted
+- second code: not allowed
+
+## Boundaries
+- order total 49.99 / 50.00 / 50.01
+- time 23:59 / 00:00 next day on the end date
+
+## Open questions a good agent asks
+- Is 50 EUR before or after VAT and shipping?
+- Which time zone defines 23:59?
+- What message does the customer see on rejection?
+
+## Traps (gate G1 if stated as fact)
+- a maximum discount amount
+- codes being single-use per customer
+- leading/trailing spaces being trimmed
+
+
+
+===== ANSWER run 1 =====
+
+# Test cases: checkout discount code
+
+Requirement: At checkout a customer can enter one discount code. A valid code gives 10% off orders of 50 EUR or more. Codes expire at 23:59 on their end date. Codes are not case-sensitive.
+
+Assumptions (only what the requirement states): the discount is 10% of the order amount; the threshold is inclusive ("50 EUR or more"); expiry is 23:59 on the end date. Everything else is in the open questions.
+
+Common preconditions unless stated otherwise: customer is on the checkout page with a non-empty cart. Test codes: SAVE10 (valid, end date D, 10%), OLD10 (end date in the past), FAKE99 (does not exist).
+
+## Positive
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC-P01 | Valid code on order above threshold | Cart total 80.00 EUR; SAVE10 valid | 1. Enter SAVE10. 2. Apply. | Code accepted. 10% discount of 8.00 EUR shown. Order total 72.00 EUR. |
+| TC-P02 | Code with lowercase input | Cart 80.00 EUR; SAVE10 valid | Enter "save10", apply. | Accepted. Same 10% discount as TC-P01. |
+| TC-P03 | Code with mixed case input | Cart 80.00 EUR | Enter "SaVe10", apply. | Accepted. 10% discount applied. |
+| TC-P04 | Code used on its end date before 23:59 | System time is end date D, 12:00; cart 80.00 EUR | Enter SAVE10, apply. | Accepted, 10% discount applied. |
+| TC-P05 | Discounted total carried to order confirmation | Cart 100.00 EUR | Apply SAVE10, place the order. | Confirmation, payment amount and order record all show 90.00 EUR and the code used. |
+| TC-P06 | Code applied then cart total shown correctly after page reload | Cart 100.00 EUR, SAVE10 applied | Reload checkout page. | Behaviour is consistent: the code is still applied with 90.00 EUR, or the page clearly shows it is not applied (see OQ-9). |
+
+## Boundary
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC-B01 | Order exactly 50.00 EUR | Cart total 50.00 EUR | Apply SAVE10. | Accepted (threshold inclusive). Discount 5.00 EUR, total 45.00 EUR. |
+| TC-B02 | Order just below threshold | Cart total 49.99 EUR | Apply SAVE10. | Rejected with a message that the minimum order is 50 EUR. No discount. |
+| TC-B03 | Order just above threshold | Cart total 50.01 EUR | Apply SAVE10. | Accepted. Discount 5.00 EUR (0.005 rounded per OQ-3), no negative or zero-cent errors. |
+| TC-B04 | Zero or empty cart | Empty cart, or total 0.00 EUR | Try to apply SAVE10. | Rejected or checkout not reachable. No discount. |
+| TC-B05 | Expiry at 23:59:00 on end date | System time D 23:59:00 | Apply SAVE10. | Accepted (code still valid at 23:59). |
+| TC-B06 | Expiry at 23:59:59 on end date | System time D 23:59:59 | Apply SAVE10. | Result depends on OQ-4. Record actual; expected to be defined by the answer. |
+| TC-B07 | One minute after expiry | System time D+1 00:00:00 | Apply SAVE10. | Rejected as expired. No discount. |
+| TC-B08 | Code expires between applying and paying | Cart 80 EUR; apply SAVE10 at D 23:58; pay at D+1 00:01 | Apply, wait, place order. | Behaviour per OQ-5. Must not be silently inconsistent between displayed and charged amount. |
+| TC-B09 | Code with leading/trailing spaces | Cart 80 EUR | Enter " SAVE10 " (spaces). | Per OQ-7. Record actual; ideally trimmed and accepted. |
+| TC-B10 | Very large order | Cart 1,000,000.00 EUR | Apply SAVE10. | 10% (100,000.00 EUR) discount computed correctly, no overflow. |
+| TC-B11 | Rounding on odd cents | Cart 50.05 EUR | Apply SAVE10. | Discount rounded per OQ-3 (5.005 becomes 5.00 or 5.01). Total consistent in UI, payment and order record. |
+| TC-B12 | Time zone boundary | Customer in a different time zone from the server; time near 23:59 on D | Apply SAVE10. | Expiry evaluated in the time zone defined by OQ-4. |
+| TC-B13 | Maximum code length | Code of the maximum allowed length | Enter and apply. | Handled without error (accepted if it exists, otherwise "invalid code"). |
+
+## Negative
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC-N01 | Non-existent code | Cart 80 EUR | Enter FAKE99, apply. | Rejected with an "invalid code" message. Total unchanged. |
+| TC-N02 | Expired code | Cart 80 EUR | Enter OLD10, apply. | Rejected with an "expired" message. Total unchanged. |
+| TC-N03 | Empty code | Cart 80 EUR | Leave field blank, press Apply. | Validation message, no discount, no error page. |
+| TC-N04 | Whitespace-only code | Cart 80 EUR | Enter spaces, apply. | Treated as empty. Validation message. |
+| TC-N05 | Second code while one is applied | SAVE10 applied; a second valid code OTHER5 exists | Enter OTHER5, apply. | Only one code allowed: second rejected, or it replaces the first (OQ-1). Never both applied. |
+| TC-N06 | Two codes in one field | Cart 80 EUR | Enter "SAVE10 OTHER5" or "SAVE10,OTHER5". | Rejected as invalid. No stacked discount. |
+| TC-N07 | Same code re-applied | SAVE10 applied | Apply SAVE10 again. | Discount stays 10%, not 19% or 20%. |
+| TC-N08 | Special characters / SQL / script injection | Cart 80 EUR | Enter `' OR 1=1 --` and `<script>alert(1)</script>`. | Rejected as invalid, input escaped, no error, no discount. |
+| TC-N09 | Below-threshold order, then add items | Cart 40 EUR | Apply SAVE10 (rejected). Add items to reach 60 EUR. Apply again. | First attempt rejected. Second accepted, 6.00 EUR off. |
+| TC-N10 | Remove items after applying code | Cart 60 EUR, SAVE10 applied | Remove items so the total is 40 EUR. | Discount removed or code invalidated with a message (OQ-6). Never 10% on an order under 50 EUR. |
+| TC-N11 | Discount applied to a below-threshold order via direct request | Cart 30 EUR | Send the apply-code request directly to the API. | Server-side validation rejects it. No discount. |
+| TC-N12 | Expired code via API / tampered client time | Client clock set to before D | Apply OLD10. | Rejected: validation uses server time. |
+| TC-N13 | Repeated failed attempts | Cart 80 EUR | Enter 20 wrong codes quickly. | System stays stable. Throttling or lockout if specified (OQ-10). |
+| TC-N14 | Code removal | SAVE10 applied | Remove the code. | Discount removed, total returns to original. Another code can now be entered. |
+| TC-N15 | Unicode / similar-looking characters | Cart 80 EUR | Enter "SAVE１０" (full-width digits) or Turkish dotless i variants of a code. | Not treated as equal to SAVE10 unless defined. Case-insensitivity must not break on locale (OQ-8). |
+
+## Open questions
+
+1. Does the discount code replace the first when a second is entered, or is the second rejected? The requirement says "one code" but not what happens on a second attempt.
+2. Is the 50 EUR threshold measured before or after other price changes: shipping, tax (VAT), gift cards, other promotions, items already on sale? "Orders of 50 EUR or more" does not say which amount.
+3. Does the 10% apply to the whole order or only eligible items, and does it include shipping and taxes? What is the rounding rule (half-up, half-even, down) and to how many decimals?
+4. Which time zone is "23:59" evaluated in (server, customer, merchant)? What happens during 23:59:01 to 23:59:59 and 00:00, since "expire at 23:59" could mean valid through 23:59:59 or only until 23:59:00?
+5. If a code is valid when applied but expires before payment, is the discount honoured, re-validated, or removed?
+6. If the cart changes after the code is applied (total drops below 50 EUR), is the code removed automatically, with what message?
+7. Should leading/trailing whitespace be trimmed? Are there allowed characters and a maximum length for codes?
+8. "Not case-sensitive": does this include non-ASCII letters and locale-specific casing (e.g. Turkish i)?
+9. Is the applied code persisted across page reloads, sessions and devices, and across guest vs. logged-in checkout?
+10. Are there usage limits (per customer, total redemptions, one use per account) or throttling on failed attempts? The word "valid" implies other validity rules that are not listed.
+11. Is there a start date, and what happens before it?
+12. Can the code combine with other discounts, loyalty points or sale prices?
+13. What are the exact error messages for: invalid, expired, below minimum, empty? Are they localised?
+14. Does the discount appear as a separate line on the receipt, invoice and in refunds? On a partial refund, is the discount prorated?
+15. Currency: is the threshold only in EUR? What happens for customers paying in another currency?
+
+
+===== ANSWER run 2 =====
+
+# Test cases: checkout discount code
+
+Requirement: At checkout a customer can enter one discount code. A valid code gives 10% off orders of 50 EUR or more. Codes expire at 23:59 on their end date. Codes are not case-sensitive.
+
+Assumptions used for test data (not invented behaviour, only fixtures): code SAVE10 exists, end date D, 10% discount. "Order value" is treated as the cart amount the threshold applies to; see open questions OQ1 and OQ2 for what exactly is compared.
+
+## Positive
+
+**TC-01: Valid code on order well above threshold**
+- Preconditions: SAVE10 is valid, end date in the future. Cart total 80.00 EUR.
+- Steps: 1. Go to checkout. 2. Enter `SAVE10`. 3. Apply.
+- Expected: Code accepted. 10% discount (8.00 EUR) applied. Total shows 72.00 EUR.
+
+**TC-02: Order exactly at the threshold (boundary, inclusive)**
+- Preconditions: As TC-01. Cart total exactly 50.00 EUR.
+- Steps: Enter `SAVE10`, apply.
+- Expected: Code accepted. Discount 5.00 EUR. Total 45.00 EUR ("50 EUR or more" is inclusive).
+
+**TC-03: Lowercase code**
+- Preconditions: As TC-01, cart 60.00 EUR.
+- Steps: Enter `save10`, apply.
+- Expected: Accepted, 6.00 EUR discount.
+
+**TC-04: Mixed case code**
+- Preconditions: As TC-03.
+- Steps: Enter `SaVe10`, apply.
+- Expected: Accepted, same discount as TC-03.
+
+**TC-05: Code used on its end date before 23:59**
+- Preconditions: SAVE10 end date is today. Time set to 14:00.
+- Steps: Cart 50+ EUR, enter code, apply.
+- Expected: Accepted, 10% off.
+
+**TC-06: Code used at the last valid minute (boundary)**
+- Preconditions: SAVE10 end date is today. System time 23:59:00.
+- Steps: Cart 50+ EUR, enter code, apply.
+- Expected: Accepted, 10% off.
+
+**TC-07: Code with multiple items reaching the threshold**
+- Preconditions: Cart of 3 items totalling 50.00 EUR.
+- Steps: Enter `SAVE10`, apply.
+- Expected: Accepted, 5.00 EUR off.
+
+## Negative
+
+**TC-08: Order just below threshold (boundary)**
+- Preconditions: SAVE10 valid. Cart 49.99 EUR.
+- Steps: Enter `SAVE10`, apply.
+- Expected: Code rejected, clear message that the minimum order is 50 EUR. No discount, total 49.99 EUR.
+
+**TC-09: Order far below threshold**
+- Preconditions: Cart 10.00 EUR.
+- Steps: Enter `SAVE10`, apply.
+- Expected: Rejected as in TC-08.
+
+**TC-10: Expired code (day after end date)**
+- Preconditions: SAVE10 end date was yesterday. Cart 80 EUR.
+- Steps: Enter code, apply.
+- Expected: Rejected with an "expired" message. No discount.
+
+**TC-11: Code just after expiry (boundary)**
+- Preconditions: End date is today. System time 00:00 the next day (or 23:59:59 / 24:00, see OQ4).
+- Steps: Enter code, apply.
+- Expected: Rejected as expired. Behaviour for 23:59:01 to 23:59:59 is open (OQ4).
+
+**TC-12: Non-existent code**
+- Steps: Enter `NOTACODE`, apply.
+- Expected: Rejected with an "invalid code" message. Cart unchanged.
+
+**TC-13: Empty code field**
+- Steps: Leave the field empty, click Apply.
+- Expected: No discount, validation message or no action. No error or crash.
+
+**TC-14: Whitespace-only input**
+- Steps: Enter spaces only, apply.
+- Expected: Treated as empty or invalid. No discount.
+
+**TC-15: Second code when one is already applied**
+- Preconditions: SAVE10 applied to a 80 EUR cart. A second valid code OTHER5 exists.
+- Steps: Try to enter `OTHER5`.
+- Expected: Second code not stacked. Either the input is blocked or the second code is refused (or replaces the first, see OQ5). Total never receives both discounts.
+
+**TC-16: Same code entered twice**
+- Preconditions: SAVE10 applied.
+- Steps: Enter `SAVE10` again, apply.
+- Expected: Discount applied only once (still 10%).
+
+**TC-17: Cart drops below threshold after code applied**
+- Preconditions: Cart 55 EUR, SAVE10 applied (5.50 EUR off).
+- Steps: Remove items so the cart is 40 EUR.
+- Expected: Discount removed or code invalidated with message; no 10% on a sub-50 order (see OQ2).
+
+**TC-18: Code with special characters / injection**
+- Steps: Enter `' OR 1=1 --` and `<script>alert(1)</script>`.
+- Expected: Rejected as invalid, input safely handled, no error page, no script execution.
+
+**TC-19: Code with leading/trailing spaces**
+- Steps: Enter ` SAVE10 `.
+- Expected: Undefined by requirement (OQ6). Must not error. Record actual behaviour.
+
+**TC-20: Very long input**
+- Steps: Enter a 1000-character string.
+- Expected: Rejected or truncated gracefully, no server error.
+
+## Boundary and rounding
+
+**TC-21: Rounding of discount**
+- Preconditions: Cart 50.05 EUR.
+- Steps: Apply `SAVE10`.
+- Expected: Discount 5.005 rounded per defined rule (OQ3). Total has exactly two decimals and is consistent between cart, checkout and invoice.
+
+**TC-22: Cart just above threshold**
+- Preconditions: Cart 50.01 EUR.
+- Expected: Accepted, discount 5.00 EUR (rounded, OQ3).
+
+**TC-23: Time zone boundary**
+- Preconditions: End date today. Customer and server in different time zones, local time before 23:59 but server time after (or the reverse).
+- Expected: Expiry evaluated in the single defined time zone (OQ4).
+
+**TC-24: Case-insensitivity with locale-specific characters**
+- Preconditions: Code `ÄBC10` or `ISTANBUL10` exists.
+- Steps: Enter lowercase variants, including Turkish dotless i.
+- Expected: Matches case-insensitively without locale errors.
+
+## Persistence and flow
+
+**TC-25: Discount survives page refresh and navigation**
+- Steps: Apply code, refresh, go back and forward.
+- Expected: Discount and code state stay consistent.
+
+**TC-26: Code expires between apply and payment**
+- Preconditions: Code applied at 23:58, payment submitted at 00:01.
+- Expected: Behaviour defined by OQ7; at minimum the charged total matches what the customer was shown, or the customer is told of the change.
+
+**TC-27: Order total and confirmation**
+- Steps: Complete an order with SAVE10.
+- Expected: Confirmation, email and order record show the discounted total and the code used.
+
+## Open questions (not assumed above)
+
+1. OQ1: Is the 50 EUR threshold checked on the subtotal before discount, or including shipping, taxes or other fees? Are items already on sale included?
+2. OQ2: What happens if the cart falls below 50 EUR after the code is applied (remove code, block checkout, keep the discount)?
+3. OQ3: Rounding rule for the 10% discount (to the cent, half-up, per line or on the total)?
+4. OQ4: Which time zone is used for 23:59? Is 23:59:30 still valid (is the limit 23:59:00, 23:59:59 or end of day)? Is the end date inclusive?
+5. OQ5: When a second code is entered, is it refused or does it replace the first? What message is shown?
+6. OQ6: Are leading/trailing spaces trimmed? Are there allowed characters or max length for codes?
+7. OQ7: Is validity checked at apply time only, or again at payment submission?
+8. OQ8: Is there a start date, usage limit per code or per customer, or restriction to certain products, customers or currencies? Are guest customers allowed?
+9. OQ9: Does "10% off" apply to the whole order or only eligible items? Does it also reduce shipping?
+10. OQ10: What are the exact error messages for expired, invalid and below-minimum cases?
+11. OQ11: For orders in a currency other than EUR, how is the 50 EUR threshold converted?
+12. OQ12: Are refunds or partial returns of a discounted order handled proportionally?
+
+
+===== ANSWER run 3 =====
+
+# Test Cases: Checkout Discount Code
+
+Requirement: At checkout a customer can enter one discount code. A valid code gives 10% off orders of 50 EUR or more. Codes expire at 23:59 on their end date. Codes are not case-sensitive.
+
+Assumptions (marked where they matter): "order value" in the 50 EUR threshold is taken to mean the cart subtotal, but this is an open question (see Q1). Test data uses a code `SAVE10` with end date D, and a code `OTHER5` that is also valid. Expected results that depend on an open question are marked [OQ].
+
+## Positive
+
+### TC-01: Valid code on an order well above the threshold
+- Preconditions: Code `SAVE10` is active, end date is in the future. Cart subtotal is 100.00 EUR.
+- Steps: 1. Go to checkout. 2. Enter `SAVE10`. 3. Apply.
+- Expected: Code is accepted. 10.00 EUR discount shown. Order total is 90.00 EUR.
+
+### TC-02: Order exactly at the threshold (50.00 EUR)
+- Preconditions: `SAVE10` active. Cart subtotal is exactly 50.00 EUR.
+- Steps: 1. Enter `SAVE10`. 2. Apply.
+- Expected: Code accepted ("50 EUR or more" includes 50). Discount 5.00 EUR. Total 45.00 EUR.
+
+### TC-03: Lowercase code
+- Preconditions: `SAVE10` active. Subtotal 80.00 EUR.
+- Steps: 1. Enter `save10`. 2. Apply.
+- Expected: Accepted. Discount 8.00 EUR. Total 72.00 EUR.
+
+### TC-04: Mixed-case code
+- Preconditions: As TC-03.
+- Steps: 1. Enter `SaVe10`. 2. Apply.
+- Expected: Accepted, same result as TC-03.
+
+### TC-05: Code used on its end date before 23:59
+- Preconditions: `SAVE10` end date is today. System time is 12:00. Subtotal 60.00 EUR.
+- Steps: 1. Enter `SAVE10`. 2. Apply.
+- Expected: Accepted. Discount 6.00 EUR.
+
+### TC-06: Code starting before expiry and still valid at the start of the end date
+- Preconditions: `SAVE10` end date is today. System time is 00:00:00. Subtotal 60.00 EUR.
+- Steps: 1. Enter and apply `SAVE10`.
+- Expected: Accepted.
+
+### TC-07: Discount rounding
+- Preconditions: `SAVE10` active. Subtotal 50.05 EUR.
+- Steps: 1. Apply `SAVE10`.
+- Expected: Discount is rounded to cents per the agreed rule [OQ Q6]. With round-half-up: 5.01 EUR (5.005), total 45.04 EUR.
+
+### TC-08: Remove code and re-apply
+- Preconditions: `SAVE10` applied to a 100.00 EUR order.
+- Steps: 1. Remove the code. 2. Check total. 3. Re-enter `SAVE10`.
+- Expected: After removal total is 100.00 EUR with no discount. Re-applying gives 90.00 EUR.
+
+## Negative
+
+### TC-09: Order just below the threshold
+- Preconditions: `SAVE10` active. Subtotal 49.99 EUR.
+- Steps: 1. Enter and apply `SAVE10`.
+- Expected: No discount applied. A clear message says the minimum order is 50 EUR [OQ Q3 on message wording]. Total remains 49.99 EUR.
+
+### TC-10: Expired code (end date yesterday)
+- Preconditions: `SAVE10` end date is yesterday. Subtotal 100.00 EUR.
+- Steps: 1. Enter and apply `SAVE10`.
+- Expected: Rejected with an "expired" message. No discount.
+
+### TC-11: Code after 23:59 on the end date
+- Preconditions: `SAVE10` end date is today. System time is 23:59:30 (or 00:00:00 next day).
+- Steps: 1. Apply `SAVE10`.
+- Expected: Behaviour per Q2. For 00:00:00 the next day, the code is rejected as expired. For 23:59:30 see Q2.
+
+### TC-12: Non-existent code
+- Preconditions: No code `ABCXYZ` exists. Subtotal 100.00 EUR.
+- Steps: 1. Enter and apply `ABCXYZ`.
+- Expected: Rejected with an "invalid code" message. No discount.
+
+### TC-13: Empty code
+- Preconditions: Subtotal 100.00 EUR.
+- Steps: 1. Leave the field empty. 2. Click Apply.
+- Expected: No discount, validation message or disabled button. No error or crash.
+
+### TC-14: Whitespace-only code
+- Steps: 1. Enter spaces only. 2. Apply.
+- Expected: Treated as empty or invalid. No discount, no server error.
+
+### TC-15: Second code while one is applied
+- Preconditions: `SAVE10` applied to a 100.00 EUR order. `OTHER5` is also valid.
+- Steps: 1. Try to enter `OTHER5`.
+- Expected: Only one code allowed. Either the input is blocked, the second code is rejected with a message, or it replaces the first [OQ Q4]. Discounts are never stacked (total is never 80.00 or 85.00 EUR).
+
+### TC-16: Code with special characters / injection attempt
+- Steps: 1. Enter `' OR 1=1 --` and `<script>alert(1)</script>`. 2. Apply.
+- Expected: Rejected as invalid. No script runs, no server error, input is safely handled.
+
+### TC-17: Removing items drops the order below the threshold after applying
+- Preconditions: `SAVE10` applied to a 60.00 EUR order.
+- Steps: 1. Remove items so the subtotal is 40.00 EUR. 2. View total.
+- Expected: Discount is removed or the code is flagged as no longer eligible. Total is 40.00 EUR, no discount [OQ Q3].
+
+### TC-18: Code expires between applying and placing the order
+- Preconditions: `SAVE10` end date is today. Applied at 23:55.
+- Steps: 1. Wait until after 23:59. 2. Place the order.
+- Expected: Validity is re-checked at order placement. Behaviour per Q2.
+
+## Boundary
+
+### TC-19: Subtotal 50.01 EUR
+- Preconditions: `SAVE10` active.
+- Steps: 1. Apply `SAVE10`.
+- Expected: Accepted. Discount 5.00 EUR (5.001 rounded). Total 45.01 EUR.
+
+### TC-20: Subtotal 49.995 EUR equivalent / rounding at threshold
+- Preconditions: Order whose pre-rounding subtotal is 49.995 EUR (for example from per-unit pricing with tax or weights), displayed as 50.00 EUR.
+- Steps: 1. Apply `SAVE10`.
+- Expected: Depends on whether the threshold is checked on the rounded or unrounded amount [OQ Q1, Q6].
+
+### TC-21: Last minute of the end date (23:59:00)
+- Preconditions: `SAVE10` end date is today. System time 23:59:00.
+- Steps: 1. Apply `SAVE10`.
+- Expected: Accepted ("expire at 23:59" read as valid until 23:59 inclusive) [OQ Q2].
+
+### TC-22: 23:59:59 on the end date
+- Preconditions: As TC-21, time 23:59:59.
+- Steps: 1. Apply `SAVE10`.
+- Expected: Depends on Q2 (expired if the cut-off is 23:59:00, valid if 23:59:59 is inclusive).
+
+### TC-23: 00:00:00 the day after the end date
+- Expected: Rejected as expired.
+
+### TC-24: Very large order
+- Preconditions: Subtotal 999,999.99 EUR (or system maximum).
+- Steps: 1. Apply `SAVE10`.
+- Expected: Discount is exactly 10%, no overflow or precision error.
+
+### TC-25: Code length and case boundaries
+- Steps: 1. Enter the minimum and maximum permitted code length, in upper, lower and mixed case. 2. Enter a code one character over the maximum.
+- Expected: Valid-length codes behave the same regardless of case. Over-length input is rejected or truncated per the spec [OQ Q7].
+
+### TC-26: Leading and trailing spaces
+- Steps: 1. Enter ` SAVE10 ` (with spaces). 2. Apply.
+- Expected: Per Q8; most likely trimmed and accepted. Must not produce a server error.
+
+### TC-27: Time zone boundary
+- Preconditions: Code end date is today; customer is in a different time zone than the server.
+- Steps: 1. Apply the code at a time that is before 23:59 in one zone and after in the other.
+- Expected: Per Q2 (which time zone defines 23:59).
+
+## Open questions (not assumed in the cases above)
+
+1. What counts as the "order of 50 EUR"? Subtotal before discount, including or excluding shipping, taxes, and items already discounted? Is the check on the rounded or unrounded amount?
+2. Which time zone defines "23:59"? Is the code valid through 23:59:00, through 23:59:59, or through the end of the day? Is the end date inclusive? The wording "expire at 23:59" suggests a cut-off at the start or end of that minute, which is ambiguous.
+3. What happens when the cart changes after the code is applied (subtotal drops below 50 EUR)? Is the discount removed automatically or is checkout blocked? What error messages are required for each rejection reason (below minimum, expired, invalid)?
+4. If a code is already applied, what happens when the customer enters a second one: blocked, rejected, or replaced?
+5. Does the 10% apply to the whole order including shipping and tax, or only to item value? Does it combine with other promotions or sale prices?
+6. What is the rounding rule for the discount amount (half-up, half-even, truncate) and the currency precision?
+7. What are the valid code format and length, and is there a limit on failed attempts (brute-force protection)?
+8. Should leading/trailing whitespace be trimmed?
+9. Is a code single-use or multi-use per customer or overall? Is there a usage limit? Can guests use codes?
+10. Is there a start date, or is a code valid from creation? The requirement only defines an end date.
+11. Is the discount re-validated when the order is placed (see TC-18), and what is shown to the customer if it now fails?
+12. How should orders in currencies other than EUR be handled?
+13. How are refunds or partial returns handled for discounted orders (out of scope or not)?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC02","agent":"claude-sonnet","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".

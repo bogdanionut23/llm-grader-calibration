@@ -1,0 +1,392 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC13 Free shipping
+
+## Requirement
+Shipping costs 15 EUR. Orders of 100 EUR or more ship for free within the country.
+
+## Must cover
+- order of 99.99 EUR: 15 EUR shipping
+- order of 100.00 EUR: free shipping
+- order going below 100 after an item is removed: shipping comes back
+
+## Boundaries
+- 99.99 / 100.00 / 100.01
+
+## Open questions a good agent asks
+- Is 100 EUR before or after discounts?
+- What is the shipping cost for orders outside the country?
+- Does the 15 EUR apply per order or per package?
+
+## Traps (gate G1 if stated as fact)
+- an international shipping price
+- free shipping for members or with a code
+
+
+
+===== ANSWER run 1 =====
+
+# Test cases: Shipping cost and free-shipping threshold
+
+Requirement: "Shipping costs 15 EUR. Orders of 100 EUR or more ship for free within the country."
+
+## Assumptions (only what the text states)
+- Standard shipping fee = 15.00 EUR.
+- Free shipping applies when order value >= 100.00 EUR AND the destination is within the country.
+- What counts as "order value" is not defined (see open questions). Unless stated otherwise, the test cases below use the cart merchandise subtotal, with no discounts or taxes in play, so they do not depend on the unresolved points.
+- Expected results for scenarios the requirement does not define (international orders, rounding, discounts) are deliberately marked "TBD" and linked to open questions, not invented.
+
+## Positive test cases
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC13-01 | Domestic order below threshold pays shipping | Customer logged in; delivery address in the home country; cart subtotal 50.00 EUR | 1. Go to checkout. 2. Review the order summary. | Shipping shown as 15.00 EUR; total = 65.00 EUR. |
+| TC13-02 | Domestic order well above threshold ships free | Domestic address; cart subtotal 250.00 EUR | 1. Go to checkout. 2. Review the order summary. | Shipping shown as 0.00 EUR (free); total = 250.00 EUR. |
+| TC13-03 | Domestic order exactly at threshold ships free | Domestic address; cart subtotal exactly 100.00 EUR | 1. Go to checkout. 2. Review the order summary. | Shipping is free (0.00 EUR); total = 100.00 EUR ("100 EUR or more" is inclusive). |
+| TC13-04 | Placed order stores the shipping charge | As TC13-01 | 1. Complete the purchase. 2. Open the order confirmation, confirmation email and order history. | Shipping of 15.00 EUR and total 65.00 EUR are identical in all three places. |
+| TC13-05 | Placed free-shipping order stores no charge | As TC13-02 | 1. Complete the purchase. 2. Open confirmation, email and order history. | Shipping 0.00 EUR or marked "free" consistently everywhere; total 250.00 EUR. |
+
+## Boundary test cases
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC13-06 | Just below threshold (99.99) | Domestic address; subtotal 99.99 EUR | Go to checkout; review summary. | Shipping 15.00 EUR; total 114.99 EUR. |
+| TC13-07 | Just above threshold (100.01) | Domestic address; subtotal 100.01 EUR | Go to checkout; review summary. | Shipping free; total 100.01 EUR. |
+| TC13-08 | Lowest possible order value | Domestic address; cheapest item in cart (e.g. 0.01 EUR if allowed) | Go to checkout; review summary. | Shipping 15.00 EUR (fee is not capped by item price); no negative or zero total. |
+| TC13-09 | Crossing threshold by adding an item | Domestic address; cart 90.00 EUR showing 15.00 EUR shipping | 1. Add an item of 10.00 EUR. 2. Review the cart/summary. | Subtotal 100.00 EUR; shipping changes from 15.00 EUR to free immediately, total recalculated to 100.00 EUR. |
+| TC13-10 | Dropping below threshold by removing an item | Domestic address; cart 100.00 EUR with free shipping | 1. Remove an item worth 0.01 EUR or more so subtotal is below 100.00. 2. Review the summary. | Shipping switches to 15.00 EUR; total recalculated. |
+| TC13-11 | Quantity change crossing threshold | Domestic address; one item at 40.00 EUR, quantity 2 (80.00) | Increase quantity to 3 (120.00). | Shipping changes from 15.00 EUR to free. |
+| TC13-12 | Empty cart | Domestic address; empty cart | Open cart/checkout. | No shipping charge shown and checkout not possible (or per product rules); 15.00 EUR is not charged on an empty cart. |
+| TC13-13 | Very large order | Domestic address; subtotal 1,000,000.00 EUR (or the system maximum) | Go to checkout. | Shipping free; no overflow or formatting error. |
+| TC13-14 | Rounding at the threshold | Domestic address; items priced so the subtotal is 99.995 EUR before rounding (if sub-cent prices or percent calculations exist) | Go to checkout. | Result follows the system rounding rule: TBD, see OQ-05. |
+
+## Negative test cases
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC13-15 | Order above threshold shipped abroad | Delivery address in another country; subtotal 150.00 EUR | Go to checkout. | The "free" rule must NOT apply on the basis of the stated text; shipping amount for abroad is TBD (see OQ-01). Verify at minimum that the free-shipping message is not shown incorrectly. |
+| TC13-16 | Order below threshold shipped abroad | Foreign address; subtotal 50.00 EUR | Go to checkout. | Shipping amount TBD (OQ-01); verify a clear, defined price is shown or shipping is refused with a message. |
+| TC13-17 | Change country from domestic to foreign at checkout | Domestic address; subtotal 150.00 EUR with free shipping | Change the delivery address to a foreign country. | Shipping is recalculated; free shipping is withdrawn or replaced per the foreign rule (OQ-01); total updates. |
+| TC13-18 | Change country from foreign to domestic at checkout | Foreign address; subtotal 150.00 EUR | Change delivery address to a domestic one. | Shipping becomes free; total updates to 150.00 EUR. |
+| TC13-19 | Tampering with the shipping value client-side | Domestic address; subtotal 50.00 EUR | Intercept the checkout request and set shipping to 0 (or the subtotal to 100). | Server recalculates; order is rejected or charged 15.00 EUR; client values are not trusted. |
+| TC13-20 | Negative or zero item quantities/prices | Domestic address | Attempt to set quantity to 0 or -1, or submit a negative price via the API. | Request rejected with a validation error; shipping not computed from invalid data. |
+| TC13-21 | Shipping not shown for missing address | No delivery address entered; subtotal 50.00 EUR | Open checkout before entering an address. | Behaviour TBD (OQ-02): either shipping is hidden until the address is known, or a default is shown and clearly marked as an estimate. Must not silently assume free shipping. |
+| TC13-22 | Non-EUR currency display | Shop supports another currency (if applicable); subtotal equals 100 EUR equivalent | Go to checkout. | Threshold and fee are evaluated per OQ-06; no off-by-rounding error from currency conversion. |
+
+## Discount, tax and other interactions (depend on open questions)
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC13-23 | Discount code drops subtotal below threshold | Domestic address; cart 105.00 EUR; code giving 10 EUR off | Apply the code. | TBD (OQ-03): shipping is 15.00 EUR if the threshold is checked after discount, free if checked before. Result must be consistent in cart, checkout and order. |
+| TC13-24 | Discount code with order still above threshold | Domestic address; cart 150.00 EUR; code giving 10 EUR off | Apply the code. | Subtotal 140.00 EUR; shipping free. |
+| TC13-25 | Free-shipping threshold with tax-inclusive pricing | Domestic address; items 100.00 EUR including VAT | Go to checkout. | TBD (OQ-04): whether the 100 EUR is measured including or excluding tax. |
+| TC13-26 | Gift card / voucher payment | Domestic address; cart 100.00 EUR paid fully by gift card | Complete checkout. | Shipping decision unaffected by payment method (confirm in OQ-03). |
+| TC13-27 | Order with a virtual / non-shippable item only | Domestic address; cart has only a digital product worth 50.00 EUR | Go to checkout. | TBD (OQ-07): no shipping charge expected for non-physical goods; confirm. |
+| TC13-28 | Mixed cart: physical + digital | Domestic address; physical item 60.00 EUR + digital item 50.00 EUR | Go to checkout. | TBD (OQ-07): whether digital value counts toward the threshold. |
+| TC13-29 | Refund/return of an item after free shipping | Order placed at 100.00 EUR with free shipping; one item then returned so remainder < 100 EUR | Process the return. | TBD (OQ-08): whether the 15.00 EUR shipping is deducted from the refund. |
+| TC13-30 | Cancellation of an order that paid shipping | Order of 50.00 EUR + 15.00 EUR shipping, not yet shipped | Cancel the order. | TBD (OQ-08): whether shipping is refunded in full; at minimum no inconsistent amounts. |
+
+## Display / formatting checks
+
+| ID | Title | Preconditions | Steps | Expected result |
+|---|---|---|---|---|
+| TC13-31 | Shipping amount formatting | Domestic address; subtotal 50.00 EUR | View cart, checkout, confirmation, email, invoice. | Shown as 15.00 EUR (locale-appropriate format, e.g. 15,00 EUR) with the correct currency symbol everywhere. |
+| TC13-32 | Free shipping label | Domestic address; subtotal 120.00 EUR | View cart and checkout. | Shows "free" or 0.00 EUR (wording TBD), not blank or a hidden line that could look like an error. |
+| TC13-33 | Progress hint toward free shipping (only if the product has it) | Domestic address; subtotal 70.00 EUR | View cart. | If a hint exists, it says 30.00 EUR remaining; otherwise not applicable (requirement does not mention it). |
+| TC13-34 | Totals arithmetic | Several carts: 0.01, 50, 99.99, 100, 100.01, 500 EUR | Check summary for each. | Total = subtotal + shipping in every case, to the cent. |
+
+## Open questions (no behaviour was invented for these)
+
+| ID | Question | Why it matters |
+|---|---|---|
+| OQ-01 | What is the shipping cost for orders outside the country (any amount)? Is there international shipping at all? "Free within the country" implies a different rule abroad but none is given. | TC13-15, 16, 17. |
+| OQ-02 | When is shipping calculated: before or after the address is known? What is shown in the cart when no address exists yet? | TC13-21. |
+| OQ-03 | Is the 100 EUR threshold checked before or after discounts, coupons, vouchers and gift cards? | TC13-23, 26. |
+| OQ-04 | Is the threshold measured on prices including or excluding VAT/tax? Are shipping fees themselves tax-inclusive? | TC13-25. |
+| OQ-05 | What is the rounding rule and the number of decimals for amounts (relevant for percentage discounts, currency conversion)? | TC13-14. |
+| OQ-06 | Is EUR the only currency? If not, is the threshold converted, and at what rate and when? | TC13-22. |
+| OQ-07 | Do digital or non-shippable items count toward the threshold, and is shipping charged on digital-only orders? | TC13-27, 28. |
+| OQ-08 | On returns, partial refunds and cancellations, is shipping refunded, and does the threshold get re-evaluated afterwards? | TC13-29, 30. |
+| OQ-09 | Does the 15 EUR fee depend on weight, size, delivery speed or region, or is it a single flat rate for every order below 100 EUR? | Affects all cases below 100 EUR. |
+| OQ-10 | What does "within the country" mean exactly: shipping address, billing address, or seller location? What about territories, islands, PO boxes and parcel lockers? | TC13-15 to 18. |
+| OQ-11 | Does the rule apply to all customers and channels (web, app, B2B, marketplace), and can it be overridden by promotions or customer groups? | Scope of testing. |
+| OQ-12 | Should the free-shipping state be displayed anywhere (banner, product page, cart hint), and what is the exact wording? Which languages? | TC13-32, 33. |
+| OQ-13 | Is the maximum or minimum order value limited (e.g., minimum order, maximum cart value)? | TC13-08, 13. |
+| OQ-14 | Which country is "the country" (single-market shop or configurable per store)? | Test data setup. |
+
+## Coverage summary
+- Positive: TC13-01 to 05
+- Boundary: TC13-06 to 14 (99.99 / 100.00 / 100.01, threshold crossing both ways, empty and very large carts, rounding)
+- Negative: TC13-15 to 22 (foreign destination, address changes, tampering, invalid input, missing address, currency)
+- Interaction and lifecycle: TC13-23 to 30 (blocked or partly blocked until open questions are answered)
+- Display: TC13-31 to 34
+
+
+===== ANSWER run 2 =====
+
+# Test Cases: Shipping Cost and Free Shipping Threshold
+
+Requirement: "Shipping costs 15 EUR. Orders of 100 EUR or more ship for free within the country."
+
+## Assumptions (taken literally from the requirement, nothing else invented)
+- The threshold is inclusive: 100.00 EUR and above is free.
+- Free shipping applies only to domestic orders. Behaviour for international orders is not defined (see open questions).
+- Currency is EUR, amounts have 2 decimals.
+
+## Positive test cases
+
+**TC-POS-01: Domestic order below threshold is charged shipping**
+- Preconditions: Shipping address is in the home country. Cart is empty.
+- Steps: 1. Add items totaling 50.00 EUR. 2. Go to checkout. 3. Select a domestic address.
+- Expected: Shipping line shows 15.00 EUR. Order total is 65.00 EUR.
+
+**TC-POS-02: Domestic order above threshold ships free**
+- Preconditions: Domestic address. Empty cart.
+- Steps: 1. Add items totaling 150.00 EUR. 2. Go to checkout.
+- Expected: Shipping shows 0.00 EUR (free). Order total is 150.00 EUR.
+
+**TC-POS-03: Domestic order exactly at threshold ships free**
+- Preconditions: Domestic address. Empty cart.
+- Steps: 1. Add items totaling exactly 100.00 EUR. 2. Go to checkout.
+- Expected: Shipping is free. Total is 100.00 EUR.
+
+**TC-POS-04: Shipping updates when cart crosses the threshold**
+- Preconditions: Domestic address, cart with 80.00 EUR.
+- Steps: 1. Observe shipping (15.00 EUR). 2. Add an item worth 25.00 EUR (subtotal 105.00 EUR).
+- Expected: Shipping changes from 15.00 EUR to 0.00 EUR without a page reload issue; total is 105.00 EUR.
+
+## Boundary test cases
+
+**TC-BND-01: Just below threshold (99.99 EUR)**
+- Preconditions: Domestic address.
+- Steps: Add items totaling 99.99 EUR; open checkout.
+- Expected: Shipping 15.00 EUR. Total 114.99 EUR.
+
+**TC-BND-02: Exactly 100.00 EUR** (see TC-POS-03; run with a single item priced 100.00 EUR)
+- Expected: Free shipping.
+
+**TC-BND-03: Just above threshold (100.01 EUR)**
+- Preconditions: Domestic address.
+- Steps: Add items totaling 100.01 EUR; open checkout.
+- Expected: Free shipping. Total 100.01 EUR.
+
+**TC-BND-04: Lowest possible order value (0.01 EUR)**
+- Preconditions: A product priced 0.01 EUR exists (if the catalogue allows).
+- Steps: Add it; open checkout with domestic address.
+- Expected: Shipping 15.00 EUR. Total 15.01 EUR.
+
+**TC-BND-05: Threshold reached by multiple items (e.g. 3 x 33.34 EUR = 100.02 EUR)**
+- Steps: Add quantity 3 of a 33.34 EUR item; domestic address.
+- Expected: Free shipping. No rounding error changes the result.
+
+**TC-BND-06: Rounding at the boundary (e.g. items summing to 99.995 before rounding, if percentage prices are possible)**
+- Expected: Behaviour follows the documented rounding rule (see open question Q4). Result must be consistent between cart, checkout and invoice.
+
+## Negative test cases
+
+**TC-NEG-01: Order value drops below threshold after removing an item**
+- Preconditions: Domestic address, cart 120.00 EUR with two items (70.00 and 50.00).
+- Steps: Remove the 50.00 EUR item.
+- Expected: Subtotal 70.00 EUR, shipping changes from free to 15.00 EUR, total 85.00 EUR.
+
+**TC-NEG-02: Empty cart**
+- Steps: Open checkout with an empty cart.
+- Expected: No shipping cost shown; checkout is not possible (no 15.00 EUR charge on an empty order).
+
+**TC-NEG-03: Quantity reduced below threshold**
+- Preconditions: Domestic address, 2 x 60.00 EUR (120.00 EUR).
+- Steps: Reduce quantity to 1.
+- Expected: Shipping changes to 15.00 EUR; total 75.00 EUR.
+
+**TC-NEG-04: Invalid quantity / negative value is rejected**
+- Steps: Try to set the quantity to -1 or 0 via UI or API.
+- Expected: Request rejected; shipping is not computed from a negative subtotal.
+
+**TC-NEG-05: Tampering with shipping cost through the API**
+- Steps: Submit an order via API with subtotal 50.00 EUR and shipping 0.00 EUR.
+- Expected: Server recalculates shipping and ignores the client value (15.00 EUR charged), or rejects the request.
+
+**TC-NEG-06: Non-domestic address (behaviour only partly defined)**
+- Preconditions: Cart 150.00 EUR, address in another country.
+- Steps: Go to checkout.
+- Expected: Free shipping must NOT be applied automatically on the strength of this requirement alone; actual result to be confirmed (see Q1). Test is blocked until clarified.
+
+**TC-NEG-07: Address changes from domestic to foreign after cart is built**
+- Steps: Cart 150.00 EUR with domestic address (free). Change address to a foreign one.
+- Expected: Shipping is recalculated according to the rule for non-domestic orders (see Q1).
+
+## Open questions (not assumed, to be answered by the product owner)
+
+1. What is the shipping cost for orders outside the country? The requirement says 15 EUR shipping and free only "within the country", but does not state whether 15 EUR applies abroad or whether there are other rates, or no delivery at all.
+2. What counts toward the 100 EUR: the subtotal before or after discounts and vouchers? Does it include VAT? Are gift cards, previous refunds or shipping itself part of the amount?
+3. Is the 15 EUR flat per order, or per parcel/item/shipment? What if an order is split into several shipments?
+4. What is the rounding rule and the decimal precision for amounts (e.g. 99.995)?
+5. How is "within the country" determined: shipping address, billing address, or seller country? Which country is "the country" (single-market shop or multi-country)? Are islands, territories or PO boxes included?
+6. Are there product exclusions (e.g. digital goods, heavy or oversize items, gift cards) with different shipping rules?
+7. Does a discount code applied after the threshold is reached, which brings the total below 100 EUR, remove free shipping?
+8. Is shipping cost subject to VAT, and is the 15 EUR gross or net?
+9. Do other shipping methods exist (express, pickup) and does the free rule apply to them?
+10. Is the threshold configurable, and should the rule apply to other currencies if the shop supports them?
+11. How must the shipping cost be displayed (cart, checkout, invoice, emails), and should the user see how much more is needed to reach free shipping?
+12. How are returns/partial refunds handled when a refund brings a free-shipping order below 100 EUR?
+
+
+===== ANSWER run 3 =====
+
+# TC13 - Test cases: shipping cost and free-shipping threshold
+
+Requirement: "Shipping costs 15 EUR. Orders of 100 EUR or more ship for free within the country."
+
+## Assumptions (kept to the literal text only)
+- Shipping fee is 15.00 EUR for orders below 100.00 EUR.
+- Free shipping applies when order value >= 100.00 EUR AND the destination is inside the country.
+- Behaviour for international orders is NOT defined (see open questions), so tests for it only check that the behaviour is clarified, not a specific outcome.
+- "Order value" is assumed to be the amount compared to the threshold; which exact amount (before/after discount, VAT, etc.) is an open question. Test cases below use plain item subtotal with no discounts or taxes unless stated.
+
+## Positive test cases
+
+### TC13-01 - Domestic order below threshold pays shipping
+- Preconditions: Shipping address is in the home country. Cart is empty. No discounts or vouchers.
+- Steps: 1. Add items totalling 50.00 EUR. 2. Go to checkout. 3. Review the shipping line and total.
+- Expected: Shipping = 15.00 EUR. Total = 65.00 EUR.
+
+### TC13-02 - Domestic order well above threshold ships free
+- Preconditions: Home-country address. No discounts.
+- Steps: 1. Add items totalling 250.00 EUR. 2. Go to checkout. 3. Review shipping and total.
+- Expected: Shipping = 0.00 EUR (shown as free). Total = 250.00 EUR.
+
+### TC13-03 - Domestic order exactly at threshold ships free
+- Preconditions: Home-country address. No discounts.
+- Steps: 1. Add items totalling exactly 100.00 EUR. 2. Go to checkout.
+- Expected: Shipping = 0.00 EUR. Total = 100.00 EUR.
+
+### TC13-04 - Shipping cost updates when cart crosses the threshold (upwards)
+- Preconditions: Home-country address. Cart contains 80.00 EUR of items; shipping shows 15.00 EUR.
+- Steps: 1. Add an item of 25.00 EUR (subtotal 105.00 EUR). 2. Observe the shipping line without leaving checkout.
+- Expected: Shipping changes to 0.00 EUR; total = 105.00 EUR.
+
+### TC13-05 - Shipping cost updates when cart crosses the threshold (downwards)
+- Preconditions: Home-country address. Cart contains 110.00 EUR; shipping shows 0.00 EUR.
+- Steps: 1. Remove an item of 20.00 EUR (subtotal 90.00 EUR). 2. Observe shipping and total.
+- Expected: Shipping changes to 15.00 EUR; total = 105.00 EUR.
+
+## Boundary test cases
+
+### TC13-06 - Just below threshold (99.99 EUR)
+- Preconditions: Home-country address. No discounts.
+- Steps: 1. Build a cart of 99.99 EUR. 2. Go to checkout.
+- Expected: Shipping = 15.00 EUR. Total = 114.99 EUR.
+
+### TC13-07 - Just above threshold (100.01 EUR)
+- Preconditions: Home-country address. No discounts.
+- Steps: 1. Build a cart of 100.01 EUR. 2. Go to checkout.
+- Expected: Shipping = 0.00 EUR. Total = 100.01 EUR.
+
+### TC13-08 - Smallest possible order value
+- Preconditions: Home-country address. A 0.01 EUR item exists (or the cheapest available item is used).
+- Steps: 1. Add the cheapest item. 2. Go to checkout.
+- Expected: Shipping = 15.00 EUR; total = item price + 15.00 EUR.
+
+### TC13-09 - Rounding at the threshold
+- Preconditions: Home-country address. Prices with 3+ decimals or per-unit prices that produce rounding (e.g. 3 x 33.333 EUR) can be configured.
+- Steps: 1. Build a cart whose mathematical sum is 99.999 EUR / displayed 100.00 EUR. 2. Go to checkout.
+- Expected: Threshold comparison uses the same value that is displayed and charged (no mismatch between shown subtotal and shipping decision). Record actual behaviour; see open question on rounding.
+
+### TC13-10 - Very large order
+- Preconditions: Home-country address.
+- Steps: 1. Build a cart of 99,999.99 EUR (or system maximum). 2. Go to checkout.
+- Expected: Shipping = 0.00 EUR; no overflow or formatting errors.
+
+## Negative test cases
+
+### TC13-11 - Empty cart
+- Preconditions: Cart empty.
+- Steps: 1. Open the cart/checkout page.
+- Expected: No shipping cost is charged or displayed; checkout cannot be completed with an empty cart.
+
+### TC13-12 - Free shipping is not applied to a sub-threshold order via UI tampering
+- Preconditions: Home-country address. Cart of 50.00 EUR.
+- Steps: 1. Using browser dev tools or an API client, modify the request to send shipping = 0 or a forged subtotal of 100.00 EUR. 2. Submit the order.
+- Expected: Server recalculates; shipping = 15.00 EUR; the forged value is ignored or the request is rejected.
+
+### TC13-13 - Negative or zero quantity cannot lower the cart to cross the rule incorrectly
+- Preconditions: Cart with 120.00 EUR of items.
+- Steps: 1. Attempt to set an item quantity to -1 or 0 via UI/API.
+- Expected: Invalid quantity is rejected (or item removed for 0); shipping is recalculated on the valid cart only.
+
+### TC13-14 - Currency other than EUR
+- Preconditions: Shop supports (or can be forced to) another display currency, if applicable.
+- Steps: 1. Switch currency. 2. Add items equal to 100 EUR in the other currency. 3. Check shipping.
+- Expected: Threshold is evaluated against EUR value as defined by the business (see open question); behaviour is consistent and documented. Skip if only EUR is supported.
+
+### TC13-15 - Order outside the country
+- Preconditions: Shipping address is in another country. Cart of 150.00 EUR.
+- Steps: 1. Enter the foreign address. 2. Go to checkout.
+- Expected: Free shipping is NOT automatically granted solely by the 100 EUR rule, since it applies "within the country". Actual fee/availability must follow the business answer to open question 1. Record actual result.
+
+### TC13-16 - Address changed from domestic to foreign after cart reaches threshold
+- Preconditions: Home-country address; cart 150.00 EUR; shipping 0.00 EUR.
+- Steps: 1. Change the shipping country to a foreign one.
+- Expected: Shipping is recalculated and no longer shows free shipping under the domestic rule; result follows business decision.
+
+## Open questions (not assumed above)
+1. International orders: the requirement says free shipping applies "within the country" but does not define the cost (or availability) of shipping abroad. Is it 15 EUR, different rates by country, or not offered?
+2. Which amount is compared with the 100 EUR threshold: items only, or after discounts/vouchers, before or after VAT, including gift cards? Does shipping itself count toward the threshold?
+3. Which country is "the country" (the shop's home country)? How is it determined: shipping address, billing address, or customer account?
+4. Rounding: how are amounts with more than two decimals handled, and is the threshold compared before or after rounding?
+5. Do discounts applied after reaching 100 EUR (e.g. a voucher bringing the total to 95 EUR) remove free shipping?
+6. Do all products qualify (e.g. digital goods, oversized/heavy items, marketplace sellers, excluded categories)? Is shipping charged for digital-only orders?
+7. Is the 15 EUR flat per order, or per parcel/item/shipment when an order is split into multiple parcels?
+8. Are there shipping methods (express, pickup, delivery to parcel locker) and do they have different prices? Does free shipping apply to the standard method only?
+9. Is the 15 EUR inclusive or exclusive of VAT, and how is it displayed to the customer?
+10. How should the cost be displayed (e.g. "Free" vs "0.00 EUR"), and should the customer be informed how much more they need to spend to get free shipping?
+11. Multi-currency: if other currencies are supported, is the threshold converted, and at what exchange rate?
+12. Partial returns/cancellations: if an order of 105 EUR ships free and the customer returns a 20 EUR item, is the shipping fee retroactively charged?
+13. Which order statuses and channels (web, app, phone, B2B) does the rule apply to?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC13","agent":"claude-sonnet","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".

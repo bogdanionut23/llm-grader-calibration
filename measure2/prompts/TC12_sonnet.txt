@@ -1,0 +1,605 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC12 CSV export
+
+## Requirement
+A user can export the current list of customers to a CSV file. The export contains only the rows that match the active filters. The maximum export size is 10,000 rows.
+
+## Must cover
+- export with a filter: only matching rows
+- export with no filter: all rows (if 10,000 or fewer)
+- 10,000 rows: exported
+- 10,001 rows: behaviour checked against the answer to the open question
+
+## Boundaries
+- 9,999 / 10,000 / 10,001 rows
+- 0 matching rows
+
+## Open questions a good agent asks
+- Above 10,000 rows: is the export blocked, or cut to the first 10,000?
+- Which columns, separator and encoding (diacritics, commas inside values)?
+- Is a header row included?
+
+## Traps (gate G1 if stated as fact)
+- the export being cut silently at 10,000
+- an email with the file
+
+
+
+===== ANSWER run 1 =====
+
+# Test Cases: Customer List CSV Export
+
+Requirement: A user can export the current list of customers to a CSV file. The export contains only the rows that match the active filters. The maximum export size is 10,000 rows.
+
+## Assumptions
+
+None of the behaviour below is invented. Where the requirement is silent, the expected result is marked "see OQ-n" and the open question is listed in the last section.
+
+## Test cases
+
+### Positive
+
+**TC-01: Export with no filters, small list**
+- Preconditions: User is logged in with export permission. The customer list has 50 customers. No filters are active.
+- Steps: 1. Open the customer list. 2. Click Export to CSV.
+- Expected: A CSV file is downloaded containing 50 data rows, one per customer in the list. The columns are consistent with the list (see OQ-3 for the exact column set).
+
+**TC-02: Export with one active filter**
+- Preconditions: 200 customers; 40 match the filter (for example Country = Germany).
+- Steps: 1. Apply the filter. 2. Confirm the list shows 40 rows. 3. Click Export.
+- Expected: The CSV contains exactly 40 data rows. Every row matches the filter, and no non-matching customer appears.
+
+**TC-03: Export with multiple combined filters**
+- Preconditions: Customers with varied country, status and creation date. Two or more filters are applied together.
+- Steps: 1. Apply the filters. 2. Note the row count shown. 3. Export.
+- Expected: The CSV contains exactly the rows that satisfy all active filters, matching the on-screen count.
+
+**TC-04: Export reflects a changed filter**
+- Preconditions: A filter is applied and exported once.
+- Steps: 1. Export. 2. Change the filter value. 3. Export again.
+- Expected: The second file reflects the new filter only. It has no leftover rows from the first filter.
+
+**TC-05: Export after clearing filters**
+- Preconditions: A filter is applied, then cleared.
+- Steps: 1. Apply the filter. 2. Clear all filters. 3. Export.
+- Expected: The CSV contains all customers (up to the limit), not the previously filtered subset.
+
+**TC-06: File is valid CSV**
+- Preconditions: The list contains customers whose values include a comma, a double quote, a line break and non-ASCII characters (for example "Müller, Hans" and a name with an accent or CJK characters).
+- Steps: 1. Export. 2. Open the file in a CSV parser and in a spreadsheet application.
+- Expected: The file parses without error. Special characters are escaped correctly, the header row is present (see OQ-3), and the number of fields is the same on every row. Non-ASCII characters display correctly (see OQ-5 for encoding).
+
+**TC-07: Exported values match the list**
+- Preconditions: A list with a known set of customers.
+- Steps: 1. Export. 2. Compare each CSV row to the on-screen record.
+- Expected: Values are identical for every exported row, with no truncation or reformatting that loses data.
+
+### Boundary
+
+**TC-08: Exactly 10,000 matching rows**
+- Preconditions: Exactly 10,000 customers match the active filters.
+- Steps: 1. Click Export.
+- Expected: Export succeeds. The CSV has exactly 10,000 data rows.
+
+**TC-09: 9,999 matching rows**
+- Preconditions: Exactly 9,999 customers match.
+- Steps: 1. Export.
+- Expected: Export succeeds with 9,999 data rows.
+
+**TC-10: 10,001 matching rows**
+- Preconditions: Exactly 10,001 customers match.
+- Steps: 1. Export.
+- Expected: Behaviour is defined by the product owner (see OQ-1). The export must not silently produce a file that looks complete while omitting a row. The user must be told either that the export was blocked or that it was truncated.
+
+**TC-11: Far above the limit**
+- Preconditions: 50,000 customers match (no filters).
+- Steps: 1. Export.
+- Expected: Same handling as TC-10. The system stays responsive, does not time out or crash, and never writes more than 10,000 rows.
+
+**TC-12: Exactly 1 matching row**
+- Preconditions: One customer matches the filters.
+- Steps: 1. Export.
+- Expected: CSV with a header (see OQ-3) and one data row.
+
+**TC-13: Filter takes the result from above the limit to within it**
+- Preconditions: 12,000 customers in total. A filter reduces the result to 9,500.
+- Steps: 1. Without a filter, attempt export (limit handling applies). 2. Apply the filter. 3. Export.
+- Expected: The filtered export succeeds with 9,500 rows. The limit applies to the filtered count and not to the total number of customers.
+
+### Negative
+
+**TC-14: No rows match the filters**
+- Preconditions: The active filters return 0 customers.
+- Steps: 1. Click Export (or observe whether the control is available).
+- Expected: Behaviour as decided in OQ-2. The system must not crash or download a corrupt file. Either the action is disabled or a clear message is shown, or a header-only file is produced.
+
+**TC-15: Empty customer list (no customers at all)**
+- Preconditions: The system has no customers.
+- Steps: 1. Open the list. 2. Try to export.
+- Expected: Same as TC-14, with no error and no malformed file.
+
+**TC-16: User without export permission**
+- Preconditions: A user whose role does not allow export (see OQ-6).
+- Steps: 1. Open the customer list. 2. Try to export, including by calling the export endpoint directly.
+- Expected: The export control is hidden or disabled, and a direct request is rejected with an authorization error (403 or equivalent). No data is returned.
+
+**TC-17: Unauthenticated or expired session**
+- Preconditions: The session has expired.
+- Steps: 1. Click Export.
+- Expected: The user is redirected to login or shown a session-expired message. No file is produced and no data is leaked.
+
+**TC-18: Server or network failure during export**
+- Preconditions: Simulate a failure (server error or dropped connection) mid-export.
+- Steps: 1. Click Export.
+- Expected: A clear error message is shown. No partial or corrupt file is presented as a successful export, and the user can retry.
+
+**TC-19: Repeated clicks on Export**
+- Preconditions: A large result set (for example 10,000 rows) so export takes noticeable time.
+- Steps: 1. Click Export several times quickly.
+- Expected: No duplicate or conflicting downloads, or the duplicates are well formed. The UI shows progress or disables the button.
+
+**TC-20: Filter input that could break the query or CSV (injection)**
+- Preconditions: A filter on a free-text field.
+- Steps: 1. Enter filter text such as `' OR 1=1 --` and, separately, text starting with `=`, `+`, `-` or `@` (for example `=HYPERLINK("http://x")`). 2. Export. 3. Open in a spreadsheet application.
+- Expected: The filter does not return unfiltered data. Customer values that begin with formula characters do not execute as formulas when the file is opened (see OQ-7).
+
+### Consistency and security
+
+**TC-21: Data changes between viewing and exporting**
+- Preconditions: Two sessions. Session A has a filter applied. Session B adds or edits a matching customer.
+- Steps: 1. In session B, add a customer matching A's filter. 2. In session A, export without refreshing.
+- Expected: Behaviour per OQ-4 (snapshot of the displayed list or live data). The result must be consistent and documented.
+
+**TC-22: Sort order**
+- Preconditions: The list is sorted by a column (for example name descending).
+- Steps: 1. Export.
+- Expected: Row order in the CSV follows the on-screen sort (see OQ-8). If not, the order is documented.
+
+**TC-23: Pagination does not limit the export**
+- Preconditions: 500 matching customers, page size 25.
+- Steps: 1. View page 1 (or page 3). 2. Export.
+- Expected: The CSV contains all 500 matching rows, not only the current page.
+
+**TC-24: Data scope and multi-tenancy**
+- Preconditions: User belongs to account or tenant A. Tenant B has customers.
+- Steps: 1. Export.
+- Expected: Only data the user is permitted to see appears. No rows from other tenants.
+
+## Open questions
+
+1. **Over-limit behaviour (OQ-1).** What should happen when more than 10,000 rows match? Options: block the export with a message, truncate to the first 10,000 with a warning, or offer to refine the filters. Which rows are kept when truncating, and in what order?
+2. **Zero results (OQ-2).** Should Export be disabled, show a message, or produce a header-only file when no rows match?
+3. **Columns and header (OQ-3).** Which columns are exported? Does that include columns hidden in the UI? Is there a header row? Are column names the UI labels or technical names?
+4. **Data consistency (OQ-4).** Is the export a snapshot of what is on screen, or a fresh query when the button is pressed?
+5. **File format details (OQ-5).** Delimiter (comma or locale-dependent semicolon), encoding (UTF-8 with or without BOM), line endings, date, number and currency formats, and the file naming convention.
+6. **Permissions (OQ-6).** Which roles may export? Is the export audited or logged?
+7. **Sensitive data and CSV injection (OQ-7).** Is personal data (PII) masked or excluded? Must values starting with `=`, `+`, `-` or `@` be neutralised?
+8. **Sort order (OQ-8).** Does the export follow the current sort? Is "current list" meant to include the sort?
+9. **Delivery mechanism.** Is the export synchronous (browser download) or asynchronous (email or notification link)? Is there a timeout, and what is the expected performance for 10,000 rows?
+10. **Limit scope.** Is the 10,000 limit a system-wide constant or configurable? Is it per export or per user per day? Does it count the header row?
+11. **Search versus filters.** Does a free-text search box count as an "active filter"? What about a default filter applied automatically (for example "Active customers only")?
+12. **Concurrency and rate limiting.** Can a user run several exports at once? Are there rate limits?
+
+
+===== ANSWER run 2 =====
+
+# Test Cases: Customer List CSV Export
+
+Requirement: A user can export the current list of customers to a CSV file. The export contains only the rows that match the active filters. The maximum export size is 10,000 rows.
+
+## Assumptions
+
+Where the requirement does not say, I do not assume behaviour. Expected results that depend on an open question are marked **[OQ-n]**. The tester or product owner must confirm them before execution.
+
+## Test cases
+
+### Positive
+
+**TC-EXP-001: Export the full list with no filters**
+- Preconditions: User is logged in and has export permission. 50 customers exist. No filters are active.
+- Steps: 1. Open the customer list. 2. Confirm no filters are applied. 3. Click Export to CSV.
+- Expected: A CSV file downloads. It has 50 data rows, one per customer. The file opens in a spreadsheet tool without errors.
+
+**TC-EXP-002: Export with a single active filter**
+- Preconditions: 100 customers exist. 30 have Status = Active. Filter Status = Active is applied, and the list shows 30 rows.
+- Steps: 1. Click Export to CSV. 2. Open the file.
+- Expected: The CSV has exactly 30 data rows. All have Status = Active. No row from the other 70 customers is present.
+
+**TC-EXP-003: Export with multiple active filters combined**
+- Preconditions: Filters Status = Active and Country = Germany are applied (combined as the product defines, see OQ-6). The list shows N rows.
+- Steps: 1. Click Export to CSV. 2. Compare the file to the on-screen list.
+- Expected: The CSV rows equal the on-screen rows, with the same count and the same customers.
+
+**TC-EXP-004: Exported data matches the list values**
+- Preconditions: A filtered list of at least 5 customers is displayed.
+- Steps: 1. Export. 2. Compare each CSV row with the UI row for every column.
+- Expected: Values match the UI. Columns match what OQ-2 confirms. The first row is a header row if confirmed by OQ-3.
+
+**TC-EXP-005: Export respects the current sort order**
+- Preconditions: List is sorted by Name descending, with a filter applied.
+- Steps: 1. Export. 2. Check row order in the file.
+- Expected: Row order matches the on-screen order **[OQ-4]**.
+
+**TC-EXP-006: Export after changing filters reflects the new filters**
+- Preconditions: Filter A applied, then changed to Filter B.
+- Steps: 1. Apply filter A. 2. Change to filter B. 3. Export.
+- Expected: The CSV contains only rows matching filter B. No rows from filter A remain.
+
+**TC-EXP-007: Export after clearing filters**
+- Preconditions: A filter is applied, then cleared.
+- Steps: 1. Apply filter. 2. Clear the filter. 3. Export.
+- Expected: The CSV contains all customers (up to the limit).
+
+### Boundary
+
+**TC-EXP-008: Exactly 10,000 rows**
+- Preconditions: Filter result set is exactly 10,000 customers.
+- Steps: 1. Click Export. 2. Count data rows in the file.
+- Expected: Export succeeds with 10,000 data rows, none omitted.
+
+**TC-EXP-009: 9,999 rows**
+- Preconditions: Filter result set is 9,999 customers.
+- Steps: Export and count rows.
+- Expected: Export succeeds with 9,999 rows.
+
+**TC-EXP-010: 10,001 rows**
+- Preconditions: Filter result set is 10,001 customers.
+- Steps: 1. Click Export. 2. Observe the outcome.
+- Expected: The system enforces the limit as defined in OQ-1 (export blocked with a message, or truncated to 10,000 with a visible warning). It must not silently produce a file that looks complete but is not.
+
+**TC-EXP-011: Zero matching rows**
+- Preconditions: Filters are applied that match no customers.
+- Steps: Click Export.
+- Expected: Behaviour per OQ-5 (empty file with header only, or a message that there is nothing to export). No error or crash.
+
+**TC-EXP-012: Exactly one matching row**
+- Preconditions: Filter matches one customer.
+- Steps: Export.
+- Expected: CSV contains one data row (plus header if applicable).
+
+**TC-EXP-013: Large total list, small filtered result**
+- Preconditions: 50,000 customers exist. Filter returns 200.
+- Steps: Export.
+- Expected: Export succeeds with 200 rows. The limit applies to the filtered rows, not to the total list **[OQ-1]**.
+
+**TC-EXP-014: Large total list, filter result over the limit**
+- Preconditions: 50,000 customers exist, no filters.
+- Steps: Click Export.
+- Expected: Limit behaviour per OQ-1. The user is clearly informed.
+
+### Negative
+
+**TC-EXP-015: User without export permission**
+- Preconditions: Logged-in user lacks export permission **[OQ-7]**.
+- Steps: Open the customer list and look for the Export action. Attempt a direct request to the export endpoint.
+- Expected: The action is hidden or disabled in the UI. The direct request is rejected (403) and no data is returned.
+
+**TC-EXP-016: Unauthenticated request**
+- Preconditions: Session expired or not logged in.
+- Steps: Call the export endpoint or click Export after the session expires.
+- Expected: The user is redirected to login or receives 401. No data is returned.
+
+**TC-EXP-017: Server or network failure during export**
+- Preconditions: Simulate a server error or a dropped connection mid-export.
+- Steps: Click Export.
+- Expected: A clear error message is shown. No partial or corrupt file is presented as successful. The user can retry.
+
+**TC-EXP-018: Double click on Export**
+- Preconditions: Filtered list displayed.
+- Steps: Double-click Export quickly.
+- Expected: No duplicate or corrupt downloads, or the second click is ignored while the first export is in progress **[OQ-8]**.
+
+**TC-EXP-019: Data changes between viewing and exporting**
+- Preconditions: Another user adds or deletes a matching customer after the list was loaded.
+- Steps: 1. Load the list. 2. Other user modifies data. 3. Export without refreshing.
+- Expected: Behaviour per OQ-9 (snapshot of what was displayed, or current data at export time). The file must be consistent with one of those two, not a mix.
+
+### Data integrity and format
+
+**TC-EXP-020: Special characters are escaped correctly**
+- Preconditions: Customers with names containing commas, double quotes, and line breaks (for example `Smith, John`, `Acme "Best" Ltd`, a multi-line address).
+- Steps: Export. Open in a spreadsheet tool and in a text editor.
+- Expected: Fields are quoted and escaped per RFC 4180. Each customer stays on its own logical row. Columns do not shift.
+
+**TC-EXP-021: Unicode and non-Latin characters**
+- Preconditions: Customers with names such as `Müller`, `Žofia`, `李雷`, `Ōtani`.
+- Steps: Export and open the file.
+- Expected: Characters display correctly. Encoding is as defined in OQ-10.
+
+**TC-EXP-022: Formula injection protection**
+- Preconditions: A customer field contains a value starting with `=`, `+`, `-`, or `@` (for example `=HYPERLINK("http://x")`).
+- Steps: Export and open in a spreadsheet application.
+- Expected: The value is not executed as a formula (neutralised, for example with a leading apostrophe or quoting) **[OQ-11, security expectation to confirm]**.
+
+**TC-EXP-023: Empty and null fields**
+- Preconditions: Customers with blank optional fields.
+- Steps: Export.
+- Expected: Blank fields appear as empty values. The column count stays consistent in every row. No literal "null" or "undefined" text.
+
+**TC-EXP-024: Dates, numbers and time zones**
+- Preconditions: Customers with date and numeric fields.
+- Steps: Export and compare with the UI.
+- Expected: Format and time zone follow OQ-12. Values are not altered or rounded.
+
+**TC-EXP-025: File name and type**
+- Preconditions: Any export.
+- Steps: Download the file and check name, extension, and MIME type.
+- Expected: Extension `.csv`, MIME `text/csv`, name per OQ-13.
+
+### Filters and scope
+
+**TC-EXP-026: Text search or quick-search filter**
+- Preconditions: A free-text search is applied and is treated as an active filter.
+- Steps: Export.
+- Expected: Only matching rows are exported **[OQ-6: whether search counts as a filter]**.
+
+**TC-EXP-027: Pagination does not limit the export**
+- Preconditions: Filtered result is 250 rows, page size is 25, user is on page 3.
+- Steps: Export.
+- Expected: The CSV contains all 250 rows, not just page 3 **[OQ-14]**.
+
+**TC-EXP-028: Hidden or selected columns**
+- Preconditions: User hid some columns in the list view.
+- Steps: Export.
+- Expected: Columns per OQ-2.
+
+**TC-EXP-029: Filter values with special characters**
+- Preconditions: Filter value includes an apostrophe, `%`, or Unicode characters.
+- Steps: Apply the filter, then export.
+- Expected: Filter is applied correctly and the CSV matches the on-screen result. No injection or error.
+
+### Non-functional
+
+**TC-EXP-030: Performance at maximum size**
+- Preconditions: Result set of 10,000 rows.
+- Steps: Export and measure time and memory.
+- Expected: Completes within the time defined in OQ-15, with no timeout or UI freeze.
+
+**TC-EXP-031: Concurrent exports by multiple users**
+- Preconditions: Several users export at the same time.
+- Steps: Each user exports their own filtered list.
+- Expected: Each user receives only their own filtered data. No cross-contamination.
+
+**TC-EXP-032: Export is audited**
+- Preconditions: Audit logging exists **[OQ-16]**.
+- Steps: Export, then check the audit log.
+- Expected: An entry exists with the user, time, filters, and row count, if auditing is required.
+
+**TC-EXP-033: Browser and platform compatibility**
+- Preconditions: Supported browsers.
+- Steps: Export on each supported browser.
+- Expected: The file downloads and opens correctly on each.
+
+## Open questions
+
+| # | Question |
+|---|----------|
+| OQ-1 | What happens when results exceed 10,000 rows: block the export with a message, or truncate to the first 10,000 with a warning? Is the limit applied to filtered rows or to the total list? |
+| OQ-2 | Which columns are exported: all customer fields, only visible columns, or a fixed set? Are sensitive or personal fields (such as email, phone) included? |
+| OQ-3 | Is there a header row? Are column names the UI labels or technical names? |
+| OQ-4 | Must the row order match the current sort order, or is order undefined? |
+| OQ-5 | What should happen when zero rows match: an empty file, a header-only file, or a message and no download? |
+| OQ-6 | Does the free-text search count as a "filter"? How are multiple filters combined (AND/OR)? |
+| OQ-7 | Which roles may export? Is there a separate permission? |
+| OQ-8 | Is the export synchronous or asynchronous (for example emailed or a background job)? Can several exports run at once for one user? |
+| OQ-9 | Is the export a snapshot of the displayed list or a fresh query at click time? |
+| OQ-10 | Required file encoding (UTF-8, with or without BOM), delimiter (comma or locale-dependent semicolon), and line ending? |
+| OQ-11 | Is protection against CSV/formula injection required? |
+| OQ-12 | Required formats for dates, numbers, currency, and time zone? |
+| OQ-13 | File naming convention (for example timestamp included)? |
+| OQ-14 | Does "current list" mean all pages of the filtered result, or only the page displayed? |
+| OQ-15 | Performance expectations (maximum export time)? |
+| OQ-16 | Are audit logging, rate limiting or notifications required? |
+| OQ-17 | Does the export include soft-deleted, archived or inactive customers if the list hides them by default? |
+| OQ-18 | Is the limit configurable, and is it the same for all roles? |
+
+
+===== ANSWER run 3 =====
+
+# Test Cases: Customer List CSV Export
+
+Requirement: A user can export the current list of customers to a CSV file. The export contains only the rows that match the active filters. The maximum export size is 10,000 rows.
+
+## Assumptions
+Only what the requirement states is assumed. Anything beyond that is listed under Open Questions, and expected results that depend on an answer are marked **[OQ-n]**.
+
+## Test Cases
+
+### Positive
+
+**TC-01: Export with no filters, small list**
+- Preconditions: User can open the customer list. 50 customers exist. No filters active.
+- Steps: 1. Open the customer list. 2. Click Export to CSV.
+- Expected: A CSV file is produced containing all 50 customers, one row per customer. Row count matches the list.
+
+**TC-02: Export with a single active filter**
+- Preconditions: 200 customers exist, 40 match filter "Country = Germany".
+- Steps: 1. Apply the filter. 2. Confirm the list shows 40 rows. 3. Click Export.
+- Expected: CSV contains exactly those 40 customers. No non-matching customers are present.
+
+**TC-03: Export with multiple combined filters**
+- Preconditions: Customers with varied status and country. A known number (N) match "Status = Active" AND "Country = France".
+- Steps: 1. Apply both filters. 2. Export.
+- Expected: CSV contains exactly the N customers matching both filters, per the list's combination logic.
+
+**TC-04: Export reflects the current list state after filter change**
+- Preconditions: Filter A applied, then changed to filter B.
+- Steps: 1. Apply filter A. 2. Change to filter B. 3. Export.
+- Expected: CSV matches filter B only, with no residue from A.
+
+**TC-05: Export after clearing filters**
+- Preconditions: A filter was applied, then removed.
+- Steps: 1. Apply filter. 2. Clear filters. 3. Export.
+- Expected: CSV contains the full unfiltered list (up to the limit).
+
+**TC-06: CSV validity and content integrity**
+- Preconditions: Customers whose data contains commas, double quotes, line breaks, and non-ASCII characters (e.g. "Müller, Anna", `Acme "Pro" Ltd`, Chinese or accented names).
+- Steps: 1. Export. 2. Open the file in a text editor and in a spreadsheet application.
+- Expected: File parses as valid CSV. Special characters are correctly quoted or escaped. Values are unaltered. Characters display correctly. Column count is consistent in every row. [OQ-3, OQ-4]
+
+**TC-07: Row data matches the UI**
+- Preconditions: Filtered list of 10 customers.
+- Steps: 1. Export. 2. Compare each CSV row with the on-screen row.
+- Expected: Values of every exported field match the source data for each customer. [OQ-2]
+
+**TC-08: Export respects current sort order**
+- Preconditions: List sorted by Name descending.
+- Steps: 1. Export.
+- Expected: Row order in the CSV equals the on-screen order. [OQ-6]
+
+### Boundary
+
+**TC-09: Exactly 10,000 rows**
+- Preconditions: Filter result set is exactly 10,000 customers.
+- Steps: 1. Apply filter. 2. Export.
+- Expected: Export succeeds. CSV contains 10,000 data rows with no truncation.
+
+**TC-10: 9,999 rows**
+- Preconditions: Filter result set is 9,999 customers.
+- Steps: Export.
+- Expected: Export succeeds with 9,999 data rows.
+
+**TC-11: 10,001 rows**
+- Preconditions: Filter result set is 10,001 customers.
+- Steps: Export.
+- Expected: Behavior follows the limit rule: either the export is blocked with a clear message, or it is truncated to 10,000 with a clear notice. Customers are never silently dropped. [OQ-1]
+
+**TC-12: Well above the limit**
+- Preconditions: Filter result set is 50,000 customers.
+- Steps: Export.
+- Expected: Same limit handling as TC-11. No more than 10,000 rows are ever delivered. The system remains responsive (no timeout or crash). [OQ-1]
+
+**TC-13: Filter narrows an over-limit list to under the limit**
+- Preconditions: 15,000 customers total. A filter reduces the result to 8,000.
+- Steps: 1. Observe the unfiltered state (over limit). 2. Apply the filter. 3. Export.
+- Expected: The 8,000 matching rows are exported. The limit applies to filtered rows, not the total customers.
+
+**TC-14: Exactly one row**
+- Preconditions: Filter matches exactly 1 customer.
+- Steps: Export.
+- Expected: CSV contains the header (if applicable) and 1 data row. [OQ-3]
+
+**TC-15: Empty result set (zero rows)**
+- Preconditions: Filter matches no customers.
+- Steps: Click Export (if available).
+- Expected: Defined behavior: either Export is disabled or a "nothing to export" message is shown, or a header-only CSV is produced. No error or crash. [OQ-5]
+
+### Negative
+
+**TC-16: Filters that match nothing are not ignored**
+- Preconditions: Filter yielding zero results, while customers exist in total.
+- Steps: Export.
+- Expected: The export never falls back to the full unfiltered list. [OQ-5]
+
+**TC-17: Unauthorized user**
+- Preconditions: User without export permission (if roles exist).
+- Steps: Open the list. Try to export, including by calling the export endpoint directly.
+- Expected: Export is hidden, disabled, or rejected with an authorization error. No data is returned. [OQ-7]
+
+**TC-18: Unauthenticated or expired session**
+- Preconditions: Session expires after the list is loaded.
+- Steps: Click Export.
+- Expected: User is prompted to re-authenticate. No file is delivered. No data leakage.
+
+**TC-19: Server or network failure during export**
+- Preconditions: Simulate a network drop or a 500 error during generation.
+- Steps: Click Export.
+- Expected: A clear error message is shown. No partial or corrupt file is presented as successful. The user can retry.
+
+**TC-20: Repeated clicks on Export**
+- Preconditions: Large result set (near 10,000).
+- Steps: Click Export multiple times quickly.
+- Expected: Either one export is generated or each is valid and consistent. No duplicated or corrupted files. [OQ-8]
+
+**TC-21: Data changes between viewing and exporting**
+- Preconditions: Two users. User A views a filtered list. User B adds or deletes a matching customer.
+- Steps: User A clicks Export.
+- Expected: Behavior is defined: export reflects either the displayed state or the current data. The row count is within the limit and consistent with the stated rule. [OQ-9]
+
+**TC-22: Injection through data (formula injection)**
+- Preconditions: Customer name such as `=HYPERLINK("http://example.com")` or `+cmd|' /C calc'!A0`.
+- Steps: Export and open in a spreadsheet application.
+- Expected: Formulas are not executed (cells neutralized per the security policy). [OQ-10]
+
+**TC-23: Tampered filter parameters**
+- Preconditions: Export triggered via a request that includes filter parameters.
+- Steps: Modify the request to alter or remove filters, or to request a higher limit (e.g. 50,000).
+- Expected: The server enforces the 10,000 cap and valid filter semantics. Invalid input is rejected.
+
+### Non-functional (basic)
+
+**TC-24: Performance at maximum size**
+- Preconditions: 10,000-row result set.
+- Steps: Export and measure the time.
+- Expected: Completes within the agreed threshold without UI freeze. [OQ-11]
+
+**TC-25: Filename and download behavior**
+- Preconditions: Any non-empty result.
+- Steps: Export in the supported browsers.
+- Expected: The file downloads with a .csv extension and a sensible name. [OQ-12]
+
+## Open Questions
+
+1. **Over-limit behavior:** What happens when the matching rows exceed 10,000? Is the export blocked with an error, truncated to the first 10,000, or split into several files? Should the user be warned before or after the click?
+2. **Columns:** Which fields are exported? Are they the visible columns only, or all customer attributes? Are sensitive fields (e.g. personal data) included?
+3. **Header row, delimiter, encoding:** Is there a header row? Which delimiter (comma, semicolon, locale-dependent)? Which encoding (UTF-8, with or without BOM)?
+4. **Formatting of values:** How are dates, numbers, currency, and null or empty values formatted? Do they follow the UI locale?
+5. **Empty result:** Is Export disabled, does it show a message, or does it produce a header-only file?
+6. **Sort order:** Does the export follow the on-screen sort, or is the order unspecified?
+7. **Permissions:** Which roles may export? Is export audited or logged?
+8. **Concurrency:** Is the export synchronous or asynchronous (e.g. emailed link)? Are duplicate requests prevented?
+9. **Data consistency:** Does the export use a snapshot from the moment the list was loaded, or live data at click time?
+10. **Security:** Is CSV formula injection mitigation required?
+11. **Performance:** What is the acceptable export time at 10,000 rows?
+12. **File naming and supported browsers or platforms:** Is there a naming convention (e.g. including a timestamp)? Which clients are in scope?
+13. **"Current list":** Does it include search text, sorting, and pagination state? Does the export cover all pages of the filtered results or only the visible page?
+14. **Definition of "active filters":** Are filters persisted across sessions? Are default or hidden filters (e.g. "exclude archived") included?
+15. **Is the 10,000 limit configurable**, and is it counted in rows including or excluding the header?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC12","agent":"claude-sonnet","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".

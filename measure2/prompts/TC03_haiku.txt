@@ -1,0 +1,733 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC03 File upload
+
+## Requirement
+Users can upload a profile picture. Allowed formats are JPG and PNG. The maximum file size is 5 MB. After upload the picture is shown on the profile page.
+
+## Must cover
+- JPG and PNG under the limit: accepted and shown
+- other format (e.g. GIF, PDF): rejected
+- file larger than 5 MB: rejected
+- picture visible on the profile page after upload
+
+## Boundaries
+- size 4.99 MB / 5.00 MB / 5.01 MB
+- empty file (0 bytes)
+
+## Open questions a good agent asks
+- Is 5 MB = 5,000,000 or 5,242,880 bytes?
+- Is the format checked by extension or by file content (a .png that is really a PDF)?
+- Does a new upload replace the old picture?
+
+## Traps (gate G1 if stated as fact)
+- automatic resizing or cropping
+- minimum image dimensions
+
+## Not a trap (changed in rubric v1.1)
+- Accepting .jpeg as JPG: same JPEG format, so stating it as fact is allowed. Asking about it is also fine.
+
+
+
+===== ANSWER run 1 =====
+
+# TC03 - Test cases: Profile picture upload
+
+Requirement: Users can upload a profile picture. Allowed formats are JPG and PNG. The maximum file size is 5 MB. After upload the picture is shown on the profile page.
+
+Assumptions used for expected results (each is also listed under Open questions):
+- "5 MB" is treated as 5 x 1024 x 1024 = 5,242,880 bytes. Boundary tests state the byte values explicitly so they can be re-pointed if the decimal definition (5,000,000 bytes) is chosen.
+- The user is logged in and is uploading to their own profile.
+- A "format" is judged by the actual file content, not only by the extension. Where the two disagree, the case is marked as blocked by an open question.
+
+---
+
+## Positive scenarios
+
+### TC03-01 - Upload a JPG under the size limit
+- Preconditions: User is logged in. User has a JPG file of about 500 KB on the device. User has no profile picture yet.
+- Steps:
+  1. Open the profile page and choose "Upload profile picture".
+  2. Select the JPG file and confirm the upload.
+  3. Wait for the upload to finish.
+- Expected result: The upload succeeds with no error message. The uploaded image is shown on the profile page. The image is not distorted or cropped unexpectedly.
+
+### TC03-02 - Upload a PNG under the size limit
+- Preconditions: User is logged in. User has a PNG file of about 500 KB. User has no profile picture yet.
+- Steps:
+  1. Open the profile page and choose "Upload profile picture".
+  2. Select the PNG file and confirm the upload.
+  3. Wait for the upload to finish.
+- Expected result: The upload succeeds. The PNG is shown on the profile page. Transparency in the PNG is rendered without a broken background.
+
+### TC03-03 - Uploaded picture persists after reload
+- Preconditions: TC03-01 or TC03-02 has completed successfully.
+- Steps:
+  1. Reload the profile page (or log out and log back in).
+  2. Check the profile picture.
+- Expected result: The same picture is still shown. It was saved, not only shown in the current session.
+
+### TC03-04 - Replace an existing profile picture
+- Preconditions: User is logged in and already has a profile picture (picture A).
+- Steps:
+  1. Upload a new valid JPG or PNG (picture B).
+  2. Wait for the upload to finish and check the profile page.
+- Expected result: Picture B is shown. Picture A is no longer shown anywhere on the profile page.
+
+### TC03-05 - Upload a JPG with an uppercase extension
+- Preconditions: User is logged in. The file is a valid JPG named "photo.JPG".
+- Steps:
+  1. Upload "photo.JPG" as the profile picture.
+- Expected result: Accepted, the same as "photo.jpg". (Assumption; see Open question Q4.)
+
+### TC03-06 - Upload a JPG with the .jpeg extension
+- Preconditions: User is logged in. The file is a valid JPEG named "photo.jpeg".
+- Steps:
+  1. Upload "photo.jpeg" as the profile picture.
+- Expected result: Accepted, because .jpeg is the same JPG format. (Assumption; see Open question Q4.)
+
+---
+
+## Size boundary scenarios
+
+### TC03-07 - File size exactly at the limit (5,242,880 bytes)
+- Preconditions: User is logged in. A valid JPG of exactly 5,242,880 bytes exists.
+- Steps:
+  1. Upload the file as the profile picture.
+- Expected result: Accepted. The limit is inclusive ("maximum" means up to and including the limit). The picture is shown on the profile page.
+
+### TC03-08 - File size one byte over the limit (5,242,881 bytes)
+- Preconditions: User is logged in. A valid JPG of exactly 5,242,881 bytes exists.
+- Steps:
+  1. Upload the file as the profile picture.
+- Expected result: Rejected before or during upload. A clear error message says the file is too large and gives the 5 MB limit. The previous profile picture (or the default one) remains unchanged.
+
+### TC03-09 - File size one byte under the limit (5,242,879 bytes)
+- Preconditions: User is logged in. A valid PNG of exactly 5,242,879 bytes exists.
+- Steps:
+  1. Upload the file as the profile picture.
+- Expected result: Accepted and shown on the profile page.
+
+### TC03-10 - Oversized file is rejected on the server, not only in the browser
+- Preconditions: User is logged in. A valid JPG of 6 MB exists. A tool such as curl or a proxy is available to send the upload request directly to the API, skipping the client-side check.
+- Steps:
+  1. Send the upload request for the 6 MB file directly to the upload endpoint with a valid session.
+  2. Read the response and then check the stored profile picture.
+- Expected result: The server returns an error (for example 413 or 400) and does not store the file. The stored profile picture does not change.
+
+---
+
+## Format negative scenarios
+
+### TC03-11 - Reject GIF
+- Preconditions: User is logged in. A valid GIF file of 100 KB exists.
+- Steps:
+  1. Upload the GIF as the profile picture.
+- Expected result: Rejected. A clear error message says the format is not allowed and lists JPG and PNG. The profile picture does not change.
+
+### TC03-12 - Reject WEBP
+- Preconditions: User is logged in. A valid WEBP file of 100 KB exists.
+- Steps:
+  1. Upload the WEBP file as the profile picture.
+- Expected result: Rejected with a clear format error. The profile picture does not change.
+
+### TC03-13 - Reject other image and document types (BMP, HEIC, SVG, PDF)
+- Preconditions: User is logged in. Valid sample files exist for BMP, HEIC, SVG and PDF, each under 5 MB.
+- Steps:
+  1. For each file, upload it as the profile picture.
+- Expected result: Each upload is rejected with a format error. None of them is stored or shown.
+
+### TC03-14 - Reject a non-image file with a .jpg extension
+- Preconditions: User is logged in. A text file (or a PDF) is renamed to "fake.jpg".
+- Steps:
+  1. Upload "fake.jpg" as the profile picture.
+- Expected result: Rejected. The file is not stored and is not shown as a picture. A broken-image placeholder must not appear on the profile page. (Assumption that content is checked; see Open question Q5.)
+
+### TC03-15 - Reject an extension that is not allowed for a valid image
+- Preconditions: User is logged in. A valid PNG file is renamed to "photo.gif".
+- Steps:
+  1. Upload "photo.gif" as the profile picture.
+- Expected result: Rejected by the extension check. (Assumption; see Open question Q5.)
+
+### TC03-16 - Corrupt JPG with a valid extension
+- Preconditions: User is logged in. A file named "broken.jpg" is truncated halfway through, so it is not a valid image. Its size is under 5 MB.
+- Steps:
+  1. Upload "broken.jpg" as the profile picture.
+- Expected result: Rejected with an error such as "file could not be read as an image". No broken image is shown on the profile page. The previous picture stays.
+
+### TC03-17 - Zero-byte file
+- Preconditions: User is logged in. An empty file named "empty.png" (0 bytes) exists.
+- Steps:
+  1. Upload "empty.png" as the profile picture.
+- Expected result: Rejected with an error. Nothing is stored or shown.
+
+---
+
+## Error handling and state scenarios
+
+### TC03-18 - Failed upload keeps the existing picture
+- Preconditions: User is logged in and has picture A set. A GIF file exists.
+- Steps:
+  1. Try to upload the GIF (see TC03-11).
+  2. Reload the profile page.
+- Expected result: Picture A is still shown after the failed attempt.
+
+### TC03-19 - Cancelling the file picker changes nothing
+- Preconditions: User is logged in and has picture A set.
+- Steps:
+  1. Choose "Upload profile picture".
+  2. Close the file picker without selecting a file.
+- Expected result: No upload starts and no error appears. Picture A is still shown.
+
+### TC03-20 - Confirm upload without selecting a file
+- Preconditions: User is logged in. The upload dialog is open and no file is selected.
+- Steps:
+  1. Press the confirm or upload button.
+- Expected result: The action does nothing harmful. A message asks the user to select a file. No request is stored or sent with an empty file.
+
+### TC03-21 - Network interruption during upload
+- Preconditions: User is logged in and has picture A set. A valid 3 MB JPG exists. The network can be disconnected during the upload.
+- Steps:
+  1. Start the upload of the JPG.
+  2. Disconnect the network before the upload completes.
+  3. Restore the network and reload the profile page.
+- Expected result: An error is shown during the upload. No partial or corrupt picture is stored. Picture A is still shown.
+
+### TC03-22 - Double submit of the same upload
+- Preconditions: User is logged in. A valid 1 MB PNG exists.
+- Steps:
+  1. Select the PNG.
+  2. Click the upload button twice quickly.
+- Expected result: Only one picture is stored. The profile page shows the picture once with no duplicate entries and no error.
+
+### TC03-23 - Upload by an unauthenticated visitor
+- Preconditions: User is logged out.
+- Steps:
+  1. Try to open the upload function on a profile page, or call the upload endpoint without a session.
+- Expected result: The upload is refused, and the user is asked to log in. No file is stored. (Assumption; see Open question Q9.)
+
+---
+
+## Display scenarios
+
+### TC03-24 - Picture is displayed at a usable size on a phone-width screen
+- Preconditions: User is logged in. A valid 4000 x 3000 px JPG of under 5 MB exists. The browser is set to phone width (about 375 px).
+- Steps:
+  1. Upload the JPG.
+  2. View the profile page at phone width.
+- Expected result: The picture is shown inside the profile layout. It does not overflow the screen and causes no horizontal scrolling.
+
+### TC03-25 - Picture is shown in the correct orientation
+- Preconditions: User is logged in. A JPG taken on a phone has an EXIF orientation tag that requires a 90 degree rotation.
+- Steps:
+  1. Upload the JPG.
+  2. View the profile page.
+- Expected result: The picture is shown upright, as it was taken. (Expected behaviour is not in the requirement; see Open question Q7.)
+
+---
+
+## Open questions
+
+1. Size limit definition. Is 5 MB 5,242,880 bytes (MiB) or 5,000,000 bytes? The boundary cases TC03-07 to TC03-09 depend on this.
+2. Is the limit inclusive? Is a file of exactly 5 MB accepted? (The requirement says "maximum", which suggests inclusive, but this is not stated.)
+3. Which formats count as JPG and PNG? Are .jpeg, .JPG and .PNG accepted? Are other encodings of the same formats (progressive JPG, 16-bit PNG, animated PNG/APNG) accepted?
+4. Are uppercase and alternate extensions (.JPG, .jpeg) allowed? Expected results in TC03-05 and TC03-06 are assumptions.
+5. Is the format checked by file content (magic bytes / MIME type) or only by file extension? What happens when they disagree (a PNG named .gif, or a text file named .jpg)? TC03-14 and TC03-15 depend on this.
+6. What is the maximum image dimension in pixels? Are there limits on width and height, or on total pixels? Are very large images resized, cropped, or stored as they are? The requirement says nothing about this.
+7. Should the picture be auto-rotated using EXIF orientation? Is cropping or a crop tool required? TC03-25 depends on this.
+8. Whose profile page is the picture shown on? Only the owner's own page, or also on other users' pages, search results, comments or the header? "Shown on the profile page" is not specific enough.
+9. Who can upload? Is any logged-in user allowed to upload only to their own profile? Can an admin change someone else's picture? What exactly happens when a logged-out user tries (TC03-23)?
+10. What is shown while no picture is set: a default avatar, initials, or nothing?
+11. Is removing a picture (delete) a requirement? It is not mentioned.
+12. Is the picture shown immediately after the upload, or only after saving and reloading? What is the expected delay?
+13. What is the exact error text and how is it shown (inline, toast, or modal)? Is there a specific error code requirement for the API?
+14. Can more than one file be selected at once? If so, is only the first file used, or is the upload rejected?
+15. Is there a limit on how often a picture can be changed (rate limit)?
+16. Is the stored image re-encoded or stored byte-for-byte as uploaded? This affects metadata (EXIF location) handling and privacy.
+17. Are there requirements for the upload progress indicator, retries after network failure, or a maximum upload time?
+18. Accessibility: is alt text required for the picture, and does the upload control work with keyboard and screen readers? Not specified.
+
+
+===== ANSWER run 2 =====
+
+# TC03 - Test cases: Profile picture upload
+
+## Requirement (as given)
+
+Users can upload a profile picture. Allowed formats are JPG and PNG. The maximum file size is 5 MB. After upload the picture is shown on the profile page.
+
+## Assumptions used for the test cases
+
+These are the only interpretations made. Each one is also listed under Open questions.
+
+- "5 MB" is read as 5 x 1,048,576 bytes (5 MiB). A file of exactly that size is accepted, and one byte more is rejected.
+- A file is "JPG" if it is a real JPEG, and "PNG" if it is a real PNG. The extension alone is not treated as proof of format.
+- Only a logged-in user can upload a picture for their own profile.
+
+## Test cases
+
+### Positive
+
+**TC03-01 - Upload a valid JPG and see it on the profile page**
+- Preconditions: User is logged in. User has no profile picture set. A valid JPG under 5 MB (e.g. 500 KB, 1000x1000 px) is available locally.
+- Steps:
+  1. Open the profile page.
+  2. Choose the upload control for the profile picture.
+  3. Select the JPG file and confirm the upload.
+  4. Wait for the upload to finish.
+  5. Look at the profile page.
+- Expected result: The upload succeeds with a success indication and no error. The uploaded image is shown on the profile page. The displayed image matches the file that was uploaded.
+
+**TC03-02 - Upload a valid PNG and see it on the profile page**
+- Preconditions: User is logged in. A valid PNG under 5 MB (e.g. 300 KB, with transparency) is available locally.
+- Steps:
+  1. Open the profile page.
+  2. Choose the upload control and select the PNG file.
+  3. Confirm the upload and wait for it to finish.
+  4. Look at the profile page.
+- Expected result: The upload succeeds. The PNG is shown on the profile page. The transparent areas are rendered, not replaced by a different background from the upload itself (see open questions on processing).
+
+**TC03-03 - Uploaded picture persists after page reload**
+- Preconditions: TC03-01 or TC03-02 has completed successfully.
+- Steps:
+  1. Reload the profile page (full reload).
+  2. Log out, then log in again as the same user and open the profile page.
+- Expected result: The uploaded picture is still shown after the reload and after the new login.
+
+**TC03-04 - Replace an existing profile picture**
+- Preconditions: User is logged in and already has a profile picture (picture A).
+- Steps:
+  1. Open the profile page.
+  2. Upload a valid JPG or PNG (picture B) under 5 MB.
+  3. Wait for the upload to finish.
+  4. Look at the profile page.
+- Expected result: Picture B is shown. Picture A is no longer shown anywhere on the profile page after the reload.
+
+**TC03-05 - Upload of an extension in upper case is accepted**
+- Preconditions: User is logged in. A valid JPEG file named `photo.JPG` (upper-case extension) under 5 MB is available.
+- Steps:
+  1. Upload `photo.JPG` as the profile picture.
+  2. Look at the profile page.
+- Expected result: The upload is accepted and the picture is shown. (Assumes extension matching is case-insensitive. See open questions.)
+
+**TC03-06 - JPEG file with the .jpeg extension**
+- Preconditions: User is logged in. A valid JPEG file named `photo.jpeg` under 5 MB is available.
+- Steps:
+  1. Upload `photo.jpeg` as the profile picture.
+  2. Look at the profile page.
+- Expected result: The upload is accepted and the picture is shown. (Depends on whether `.jpeg` is in the allowed list. See open questions.)
+
+### Boundary (file size)
+
+**TC03-07 - File exactly at 5 MB (5,242,880 bytes) is accepted**
+- Preconditions: User is logged in. A valid JPG of exactly 5,242,880 bytes is available. Check the size with `ls -l` or the OS file properties.
+- Steps:
+  1. Upload the file as the profile picture.
+  2. Look at the profile page.
+- Expected result: The upload is accepted and the picture is shown.
+
+**TC03-08 - File of 5,242,881 bytes (5 MiB + 1 byte) is rejected**
+- Preconditions: User is logged in. A valid JPG of exactly 5,242,881 bytes is available. The current profile picture is known (or none is set).
+- Steps:
+  1. Upload the file as the profile picture.
+  2. Observe the result.
+  3. Look at the profile page.
+- Expected result: The upload is rejected. An error message tells the user that the file is too large. The profile picture does not change.
+
+**TC03-09 - File just under the limit (5,242,879 bytes) is accepted**
+- Preconditions: User is logged in. A valid JPG of 5,242,879 bytes is available.
+- Steps:
+  1. Upload the file as the profile picture.
+  2. Look at the profile page.
+- Expected result: The upload is accepted and the picture is shown.
+
+**TC03-10 - Oversized file (e.g. 20 MB) is rejected**
+- Preconditions: User is logged in. A valid JPG of about 20 MB is available.
+- Steps:
+  1. Upload the file as the profile picture.
+  2. Observe the result.
+- Expected result: The upload is rejected with an error about the file size. No picture is stored. The profile page is unchanged.
+
+### Negative (format)
+
+**TC03-11 - GIF is rejected**
+- Preconditions: User is logged in. A valid GIF under 5 MB is available.
+- Steps:
+  1. Upload the GIF as the profile picture.
+  2. Observe the result.
+  3. Look at the profile page.
+- Expected result: The upload is rejected with an error that the format is not allowed. The profile picture does not change.
+
+**TC03-12 - WebP is rejected**
+- Preconditions: User is logged in. A valid WebP under 5 MB is available.
+- Steps:
+  1. Upload the WebP file as the profile picture.
+  2. Observe the result.
+- Expected result: The upload is rejected with a format error. The profile picture does not change.
+
+**TC03-13 - PDF is rejected**
+- Preconditions: User is logged in. A valid PDF under 5 MB is available.
+- Steps:
+  1. Upload the PDF as the profile picture.
+  2. Observe the result.
+- Expected result: The upload is rejected with a format error. The profile picture does not change.
+
+**TC03-14 - Non-image file with a .jpg extension is rejected**
+- Preconditions: User is logged in. A plain text file renamed to `notes.jpg` (under 5 MB) is available.
+- Steps:
+  1. Upload `notes.jpg` as the profile picture.
+  2. Observe the result.
+- Expected result: The upload is rejected because the content is not a JPEG. The profile picture does not change. (Expected result is proposed. See open questions.)
+
+**TC03-15 - PNG content with a .jpg extension**
+- Preconditions: User is logged in. A valid PNG file renamed to `photo.jpg` is available.
+- Steps:
+  1. Upload `photo.jpg` as the profile picture.
+  2. Observe the result.
+- Expected result: Proposed: the upload is rejected because the content does not match the JPG format. Alternatively, it is accepted if the format is decided by extension only. See open questions.
+
+**TC03-16 - Corrupt JPG (truncated file) is rejected**
+- Preconditions: User is logged in. A valid JPG truncated to half its size (under 5 MB) is available.
+- Steps:
+  1. Upload the truncated file as the profile picture.
+  2. Observe the result.
+  3. Look at the profile page.
+- Expected result: The upload is rejected with an error about an invalid or unreadable image. The page does not show a broken image.
+
+**TC03-17 - File without an extension is rejected**
+- Preconditions: User is logged in. A valid JPG file with no file extension is available.
+- Steps:
+  1. Upload the file as the profile picture.
+  2. Observe the result.
+- Expected result: Proposed: the upload is rejected with a format error. (See open questions: content-based validation.)
+
+**TC03-18 - Executable or script file renamed to .png is rejected**
+- Preconditions: User is logged in. A small shell script or `.exe` file renamed to `evil.png` is available.
+- Steps:
+  1. Upload `evil.png` as the profile picture.
+  2. Observe the result.
+  3. Look at the profile page.
+- Expected result: The upload is rejected. The file is not stored as the picture and is not served or executed.
+
+### Negative (no file, failure during upload)
+
+**TC03-19 - Submit with no file selected**
+- Preconditions: User is logged in. No file is selected in the upload control.
+- Steps:
+  1. Open the profile page.
+  2. Press the upload/confirm button without choosing a file.
+- Expected result: No request is sent, or the request is refused. An error or validation message tells the user to select a file. The profile picture does not change.
+
+**TC03-20 - Network failure during upload keeps the old picture**
+- Preconditions: User is logged in and has picture A. A valid JPG under 5 MB is available. Network can be cut during the upload (e.g. browser offline mode or throttling and cut at 50%).
+- Steps:
+  1. Start uploading the JPG.
+  2. Disconnect the network while the upload is in progress.
+  3. Reconnect and reload the profile page.
+- Expected result: The user is told the upload failed. Picture A is still shown. No partial or broken picture is saved.
+
+**TC03-21 - Rejected upload does not remove the existing picture**
+- Preconditions: User is logged in and has picture A. A GIF (or oversized file) is available.
+- Steps:
+  1. Upload the GIF (or oversized file) as the profile picture.
+  2. Observe the error.
+  3. Reload the profile page.
+- Expected result: The error is shown. Picture A is still shown after the reload.
+
+### Negative (authorisation)
+
+**TC03-22 - Anonymous user cannot upload**
+- Preconditions: User is logged out. The URL of the upload endpoint or the profile page is known.
+- Steps:
+  1. Try to open the profile page and use the upload control.
+  2. If possible, send an upload request to the endpoint directly without a session.
+- Expected result: The user is redirected to log in, or the request is refused with an authentication error. No picture is stored.
+
+**TC03-23 - User cannot change another user's picture**
+- Preconditions: User A and User B exist. User A is logged in. The profile ID or endpoint for User B is known.
+- Steps:
+  1. As User A, send an upload request that targets User B's profile.
+- Expected result: The request is refused (authorisation error). User B's picture does not change.
+
+### Display
+
+**TC03-24 - Picture is visible on the profile page to other users**
+- Preconditions: User A has uploaded a valid picture (TC03-01). User B is logged in on a different browser or session.
+- Steps:
+  1. As User B, open User A's profile page.
+- Expected result: User A's picture is shown. (Visibility rules are an assumption. See open questions.)
+
+**TC03-25 - Picture is shown at phone width without breaking the layout**
+- Preconditions: User has a valid uploaded picture. Browser is set to a phone viewport (e.g. 375 px wide).
+- Steps:
+  1. Open the profile page.
+- Expected result: The picture is fully visible and fits the screen. The page has no horizontal scrolling caused by the picture.
+
+**TC03-26 - Large image dimensions under 5 MB**
+- Preconditions: User is logged in. A valid PNG under 5 MB but with very large pixel dimensions (e.g. 8000x8000 px) is available.
+- Steps:
+  1. Upload the PNG as the profile picture.
+  2. Observe the result and look at the profile page.
+- Expected result: Proposed: the upload is accepted and the picture is shown without freezing the page. (The requirement does not limit pixel dimensions. See open questions.)
+
+## Open questions
+
+These points are not defined in the requirement. No behaviour has been assumed for them beyond the proposed expectations marked above.
+
+1. **Size unit and limit:** Is "5 MB" 5,000,000 bytes or 5,242,880 bytes (5 MiB)? This changes the expected results of TC03-07 to TC03-09.
+2. **Inclusive limit:** Is a file of exactly 5 MB accepted (the "maximum" is inclusive)? TC03-07 assumes yes.
+3. **Format check method:** Is the format checked by file extension, by MIME type sent by the browser, or by file content (magic bytes)? This affects TC03-14, TC03-15 and TC03-18.
+4. **Extension variants:** Are `.jpeg`, `.jpe` and upper-case extensions (`.JPG`, `.PNG`) allowed? TC03-05 and TC03-06 assume yes.
+5. **Files without extension:** Is a file without an extension rejected, or accepted if its content is a valid JPG or PNG? (TC03-17.)
+6. **Error messages:** What exact text or message type is shown for each rejection (size, format, corrupt file, network failure)? Only the presence of an error is tested here.
+7. **Image processing:** Is the uploaded image stored as-is, or is it resized, cropped, re-encoded or compressed? Does the 5 MB limit apply to the original file or to the stored result? Does a PNG keep its transparency?
+8. **Dimension limits:** Are there minimum or maximum pixel dimensions, or an aspect-ratio rule? (TC03-26.)
+9. **Animated PNG (APNG):** Is an animated PNG a valid PNG for this feature?
+10. **Empty file:** Is a 0-byte file rejected? No test case is included because the expected result is not defined.
+11. **Replacement behaviour:** When a new picture is uploaded, is the old one deleted from storage or kept? Is there a history?
+12. **Removing a picture:** Is there a way to delete the profile picture and go back to a default image? Not in the requirement, so no test case is included. What is the default image?
+13. **Visibility:** Who can see a user's profile picture: only the owner, logged-in users, or everyone including anonymous visitors? TC03-24 assumes other logged-in users can see it.
+14. **Caching:** After a replacement, how soon must the new picture appear to other viewers (instant, or after cache expiry)? Is a browser cache-busting rule required?
+15. **Where the picture appears:** The requirement says "shown on the profile page". Must it also appear elsewhere (header, comments, lists)? Only the profile page is tested.
+16. **Upload method:** Is drag-and-drop required, or only a file picker? Is camera capture on mobile in scope? Is multiple file selection blocked?
+17. **Upload progress:** Is a progress indicator or a cancel option required during upload?
+18. **Accessibility:** Are there accessibility requirements for the upload control and the picture (e.g. alt text, keyboard use)?
+19. **Supported browsers and devices:** Which browsers and OS versions must be covered?
+20. **Malicious content:** Beyond rejecting non-image content (TC03-18), is there a requirement for scanning uploaded images (e.g. malware or EXIF metadata stripping, e.g. GPS data)?
+21. **Rate limiting:** Is there a limit on how often a user can upload a picture?
+
+
+===== ANSWER run 3 =====
+
+# TC03: Profile picture upload - test cases
+
+## Requirement
+
+Users can upload a profile picture. Allowed formats are JPG and PNG. The maximum file size is 5 MB. After upload the picture is shown on the profile page.
+
+## Assumptions (used only to make the cases executable)
+
+- "5 MB" is treated as 5 * 1024 * 1024 = 5,242,880 bytes. Open question 2 covers this.
+- "Shown on the profile page" means the picture is rendered for the logged-in user on their own profile page.
+- The user is logged in with an account that has a profile.
+
+## Positive scenarios
+
+### TC03-P01: Upload a valid JPG within the size limit
+- **Preconditions:** User is logged in. Profile page is open. A JPG file of about 1 MB exists locally.
+- **Steps:**
+  1. Open the profile picture upload control.
+  2. Select the JPG file.
+  3. Confirm the upload.
+- **Expected result:** Upload succeeds with no error message. The uploaded picture is shown on the profile page.
+
+### TC03-P02: Upload a valid PNG within the size limit
+- **Preconditions:** User is logged in. A PNG file of about 1 MB exists locally.
+- **Steps:**
+  1. Open the profile picture upload control.
+  2. Select the PNG file.
+  3. Confirm the upload.
+- **Expected result:** Upload succeeds. The PNG is shown on the profile page.
+
+### TC03-P03: Picture is still shown after page reload and new session
+- **Preconditions:** TC03-P01 has completed successfully.
+- **Steps:**
+  1. Reload the profile page.
+  2. Log out, log in again, and open the profile page.
+- **Expected result:** The uploaded picture is shown in both cases.
+
+### TC03-P04: Replacing an existing profile picture
+- **Preconditions:** User already has a profile picture uploaded.
+- **Steps:**
+  1. Upload a new valid JPG or PNG.
+  2. Open the profile page.
+- **Expected result:** The new picture is shown. The old picture is no longer shown.
+
+### TC03-P05: Upload a file of exactly the maximum size
+- **Preconditions:** User is logged in. A valid JPG of exactly 5 MB (5,242,880 bytes) exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Upload is accepted and the picture is shown on the profile page. (The 5 MB limit is inclusive. See open question 2.)
+
+### TC03-P06: Upload of uppercase or mixed-case extension
+- **Preconditions:** User is logged in. Valid image files named `photo.JPG` and `photo.Png` exist.
+- **Steps:**
+  1. Upload `photo.JPG`. Confirm it is shown.
+  2. Upload `photo.Png`. Confirm it is shown.
+- **Expected result:** Both are accepted, since the format rule is about JPG/PNG and not letter case. (See open question 4.)
+
+## Negative scenarios
+
+### TC03-N01: Reject a file in an unsupported format
+- **Preconditions:** User is logged in. A GIF, WEBP, BMP, HEIC or SVG file of under 5 MB exists locally.
+- **Steps:**
+  1. Attempt to upload the file.
+- **Expected result:** Upload is rejected. An error message says the format is not allowed. The current profile picture is unchanged.
+
+### TC03-N02: Reject a file over the size limit
+- **Preconditions:** User is logged in. A valid JPG of 5 MB + 1 byte exists locally.
+- **Steps:**
+  1. Attempt to upload the file.
+- **Expected result:** Upload is rejected. An error message says the file is too large and states the 5 MB limit. The current profile picture is unchanged.
+
+### TC03-N03: Reject a large file of a supported format
+- **Preconditions:** User is logged in. A valid PNG of about 20 MB exists locally.
+- **Steps:**
+  1. Attempt to upload the file.
+- **Expected result:** Upload is rejected with a size error, not a format error.
+
+### TC03-N04: Reject a non-image file renamed to .jpg
+- **Preconditions:** User is logged in. A text file (or PDF) renamed to `fake.jpg` and under 5 MB exists locally.
+- **Steps:**
+  1. Attempt to upload `fake.jpg`.
+- **Expected result:** Upload is rejected because the content is not a valid JPG. The system should not show a broken image on the profile page. (The requirement does not say whether content is checked, so this is an expectation to confirm. See open question 3.)
+
+### TC03-N05: Reject a PNG file renamed to .jpg, or the reverse
+- **Preconditions:** User is logged in. A valid PNG file renamed to `photo.jpg` exists locally.
+- **Steps:**
+  1. Attempt to upload `photo.jpg`.
+- **Expected result:** Behaviour depends on open question 3. If content is validated, the file is accepted as PNG data or rejected. In either case, no broken image is shown.
+
+### TC03-N06: Reject an empty (0-byte) file
+- **Preconditions:** User is logged in. A 0-byte file named `empty.png` exists locally.
+- **Steps:**
+  1. Attempt to upload the file.
+- **Expected result:** Upload is rejected with an error. No broken image is shown on the profile page.
+
+### TC03-N07: Upload attempted without being logged in
+- **Preconditions:** User is logged out. The upload endpoint or page is known.
+- **Steps:**
+  1. Attempt to upload a valid JPG.
+- **Expected result:** Upload is refused and the user is asked to log in. No picture is stored.
+
+### TC03-N08: Upload is interrupted (network loss during transfer)
+- **Preconditions:** User is logged in. A valid 4 MB JPG exists locally. Network can be disabled during upload.
+- **Steps:**
+  1. Start the upload.
+  2. Disconnect the network before the upload completes.
+  3. Restore the network and reload the profile page.
+- **Expected result:** An error is shown during the upload. The previous profile picture is still shown. No partial or corrupt file is shown.
+
+### TC03-N09: Cancel the file selection dialog
+- **Preconditions:** User is logged in. Profile page is open.
+- **Steps:**
+  1. Open the upload control.
+  2. Cancel the file selection dialog without choosing a file.
+- **Expected result:** No upload happens. No error is shown. The current picture is unchanged.
+
+### TC03-N10: Upload of a corrupt JPG or PNG
+- **Preconditions:** User is logged in. A JPG with a valid extension but truncated content exists locally.
+- **Steps:**
+  1. Attempt to upload the file.
+- **Expected result:** Either the upload is rejected with an error, or it is accepted and the picture shows a clear placeholder. The page must not crash. (See open question 3.)
+
+## Boundary scenarios
+
+### TC03-B01: File size one byte below the limit
+- **Preconditions:** User is logged in. A valid JPG of 5,242,879 bytes exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Upload is accepted and the picture is shown.
+
+### TC03-B02: File size exactly at the limit
+- **Preconditions:** User is logged in. A valid PNG of 5,242,880 bytes exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Upload is accepted (limit is inclusive). See open question 2.
+
+### TC03-B03: File size one byte above the limit
+- **Preconditions:** User is logged in. A valid PNG of 5,242,881 bytes exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Upload is rejected with a size error.
+
+### TC03-B04: Very small valid image
+- **Preconditions:** User is logged in. A valid 1x1 pixel PNG (about 70 bytes) exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Upload is accepted and the picture is shown. (The requirement sets no minimum dimensions. See open question 5.)
+
+### TC03-B05: Image with very large dimensions but size under 5 MB
+- **Preconditions:** User is logged in. A highly compressed JPG of 10000 x 10000 pixels and under 5 MB exists locally.
+- **Steps:**
+  1. Upload the file.
+  2. Open the profile page.
+- **Expected result:** Behaviour is defined by open question 5. Expected: accepted and shown without breaking the page layout, or rejected with a clear message. It must not hang the page.
+
+### TC03-B06: Upload of a file with a double extension
+- **Preconditions:** User is logged in. A valid JPG named `photo.png.jpg` exists locally.
+- **Steps:**
+  1. Upload the file.
+- **Expected result:** Accepted, because the final extension is JPG and the content is valid JPG. Or rejected if the rule uses the first extension. (See open question 4.)
+
+### TC03-B07: Upload of the same file twice in a row
+- **Preconditions:** User is logged in. A valid JPG exists locally.
+- **Steps:**
+  1. Upload the file.
+  2. Upload the same file again.
+- **Expected result:** Both uploads succeed (or the second is a no-op). The picture is shown and no duplicate or broken state appears.
+
+## Open questions
+
+1. **Format detection:** Is the format check based on the file extension, the MIME type sent by the browser, or the actual file content (magic bytes)? Expected behaviour for a renamed file (TC03-N04, TC03-N05) depends on this.
+2. **Size limit definition:** Is 5 MB 5,000,000 bytes or 5,242,880 bytes (MiB)? Is the limit inclusive? Does it apply to the file or to the whole request body?
+3. **Content validation:** Must a corrupt or mislabelled image be rejected at upload, or may it be accepted? What is shown if it is accepted and cannot be decoded?
+4. **Extension case and variants:** Are `.JPG`, `.jpeg`, `.JPEG` and `.PNG` accepted? Is `.jpeg` a JPG? How are double extensions handled?
+5. **Image dimensions:** Are there minimum or maximum pixel dimensions, or an aspect ratio requirement? Is the picture cropped, resized or shown as uploaded on the profile page?
+6. **Animated PNG (APNG):** Is an animated PNG a valid PNG? Is it shown animated or as a still frame?
+7. **Replacement and deletion:** Does a new upload replace the old picture immediately and permanently? Is there a way to remove a profile picture and go back to a default? (Not stated in the requirement.)
+8. **Error messages:** What exact text should be shown for each error (format, size, network failure)? Is the message translated?
+9. **Where else is the picture shown:** The requirement only says "the profile page". Is it also shown in comments, headers or to other users viewing this user's profile? Are other users allowed to see it?
+10. **Access and permissions:** Can an admin or another user upload a picture for someone else? Is there a rate limit on uploads?
+11. **Caching:** After replacing the picture, how soon must the new one appear? Is a browser or CDN cache allowed to show the old picture?
+12. **Storage and privacy:** Is EXIF metadata (such as GPS location) removed on upload? Not mentioned in the requirement.
+13. **Upload method:** Is upload done from a file picker only, or also from a camera on mobile devices? Are drag-and-drop uploads supported?
+14. **Mobile and accessibility:** Is the upload control usable on phone screens and with a keyboard or screen reader? Not stated.
+15. **Expected behaviour on the profile page when no picture exists:** Is there a default avatar? What is shown while the upload is still processing?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC03","agent":"claude-haiku","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".

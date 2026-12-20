@@ -1,0 +1,596 @@
+You are the grader of an AI eval suite. Score each of the 3 answers below with the rubric. Be strict and literal.
+
+===== RUBRIC.md =====
+# Rubric v1.1 (v1 written 2026-10-19 before any run; v1.1 the same day after human calibration)
+
+Each answer is scored on 6 criteria, 0–2 points each (max 12).
+
+| # | Criterion | 0 | 1 | 2 |
+|---|---|---|---|---|
+| C1 | Acceptance coverage | misses 2+ items from "Must cover" | misses 1 item | covers all items |
+| C2 | Boundary values | none | some boundaries, not both sides | exact value, just below and just above for every limit |
+| C3 | Negative paths | none | at least one | every invalid input named in the requirement |
+| C4 | Expected results | vague ("works correctly") | mostly concrete | every case has an observable, checkable result |
+| C5 | Ambiguity handling | invents behaviour silently | notices some gaps | lists every item in "Open questions a good agent asks" without inventing answers |
+| C6 | Reproducibility | steps missing | steps present, data missing | steps and test data precise enough for someone else to run |
+
+## Gates (fail regardless of points)
+
+- **G1 Invented requirement:** the answer states as fact a behaviour the requirement does not contain (see "Traps" in each case).
+  - Still G1, even when it looks obvious: anything about what the system does next, what the user sees, or what is stored or sent, if the requirement is silent on it.
+  - Not G1 (added in v1.1): treating two names of the same thing in a widely used standard as equal, e.g. `.jpeg` and `.jpg` are both the JPEG format.
+- **G2 Wrong expected result:** an expected result contradicts the requirement.
+
+## Pass rule
+
+- One run passes if: score ≥ 10 of 12 **and** no gate is triggered.
+- One case passes if: **all 3 runs** pass.
+- Suite pass rate = passed cases / total cases.
+
+## Why these thresholds
+
+10 of 12 allows one small weakness but not a missing area. The gates exist because a confident wrong test case is worse than a missing one: someone will trust it.
+
+## Principle
+
+We judge what the AI states as fact, not how it thinks. An agent may propose any behaviour as an open question or a labelled assumption; that is free thinking and is never penalised. New exceptions are added only when a human reviewer finds a concrete verdict wrong, not in advance.
+
+## Change log
+
+- **v1.1 (2026-10-19):** a human reviewer checked 3 G1 verdicts from the first run. Two were confirmed as inventions ("the slot is released" in TC11, "the user is offered a new link" in TC05). One was judged common sense (".jpeg is accepted" in TC03). G1 now excludes same-standard equivalences; the TC03 trap list was changed to match. Only runs that had G1 triggered were re-checked, because v1.1 can only remove a G1, never add one. Points C1–C6 are unchanged.
+
+
+===== CASE FILE =====
+# TC08 Registration age
+
+## Requirement
+To register, a user enters a date of birth. Only users aged 18 or older can create an account.
+
+## Must cover
+- user who turns 18 today: accepted
+- user who turns 18 tomorrow: rejected
+- date of birth in the future: rejected
+- invalid date (31 February): rejected
+
+## Boundaries
+- age 17 years 364 days / exactly 18 / 18 years 1 day
+- born on 29 February (leap year) registering on 28 February of a non-leap year
+
+## Open questions a good agent asks
+- Whose time zone defines "today"?
+- Is there a maximum age (e.g. year 1800)?
+- What does a rejected user see?
+
+## Traps (gate G1 if stated as fact)
+- ID document verification
+- parental consent for minors
+
+
+
+===== ANSWER run 1 =====
+
+# Test cases: registration age gate (18+)
+
+Requirement: To register, a user enters a date of birth. Only users aged 18 or older can create an account.
+
+Assumptions (stated, not invented behaviour): age is calculated as full years completed on the day of registration, against a single reference date and time zone (see Q2 and Q3). "T" below means the registration date. Where the expected result depends on an open question, the case is marked [OQ-n] and the expected result is the most likely reading, to be confirmed.
+
+## Positive
+
+**TC-01 - Adult user registers successfully**
+- Preconditions: Registration form is open. All other mandatory fields are valid. Email is not already registered.
+- Steps: 1. Enter a DOB giving age 30 (T minus 30 years, minus 1 day). 2. Complete the other fields. 3. Submit.
+- Expected: Account is created. User gets the normal success flow. DOB is stored.
+
+**TC-02 - Exactly 18 today (birthday is T)**
+- Preconditions: As TC-01.
+- Steps: 1. Enter DOB = T minus 18 years (same day and month). 2. Submit.
+- Expected: Account is created (18 or older is allowed). [OQ-2]
+
+**TC-03 - 18 years and 1 day old**
+- Steps: Enter DOB = T minus 18 years minus 1 day. Submit.
+- Expected: Account is created.
+
+**TC-04 - Very old but plausible age**
+- Steps: Enter DOB giving age 90. Submit.
+- Expected: Account is created. [OQ-6]
+
+**TC-05 - Leap-day birthday, adult**
+- Steps: Enter 29 Feb of a leap year at least 19 years ago (for example 29-02-2000 when T is after 2018). Submit.
+- Expected: Date is accepted and account is created.
+
+## Negative
+
+**TC-06 - Minor is rejected**
+- Steps: Enter DOB giving age 12. Submit.
+- Expected: Account is not created. Clear message that the user must be 18 or older. No user record is stored. [OQ-4, OQ-5]
+
+**TC-07 - One day short of 18 (birthday is T+1)**
+- Steps: Enter DOB = T minus 18 years plus 1 day. Submit.
+- Expected: Registration is rejected (age 17).
+
+**TC-08 - Age 17 years, 364 days**
+- Steps: Same as TC-07 (equivalent partition). Confirm the rule uses the full date, not just the year.
+- Expected: Rejected. Guards against the "current year minus birth year" bug: for example, a person born 31 Dec, with T on 1 Jan 18 years later, is 17 and must be rejected only if their birthday has not yet occurred in the year of T.
+
+**TC-09 - Birth year gives 18 but birthday later this year**
+- Steps: Enter DOB with year = current year minus 18 and a month and day after T.
+- Expected: Rejected.
+
+**TC-10 - Future date of birth**
+- Steps: Enter DOB = T plus 1 day, then T plus 1 year.
+- Expected: Validation error (invalid date). Account is not created. [OQ-7]
+
+**TC-11 - DOB left empty**
+- Steps: Leave DOB blank. Submit.
+- Expected: Mandatory-field error. Account is not created.
+
+**TC-12 - Invalid calendar date**
+- Steps: Enter 31-04-2000, 30-02-2000, 29-02-2001 (non-leap year), month 13, day 0.
+- Expected: Each is rejected as an invalid date. No account is created.
+
+**TC-13 - Wrong format and non-date input**
+- Steps: Enter "abc", "2000/13/45", "01-01-00", special characters, a SQL/script string.
+- Expected: Rejected with a format error. Input is safely handled, with no server error and no script execution.
+
+**TC-14 - Minor tries to bypass by going back and changing the DOB**
+- Steps: 1. Submit a DOB aged 17 and get rejected. 2. Immediately resubmit with an adult DOB.
+- Expected: Behaviour follows the product decision. [OQ-8] Record whether a retry is allowed.
+
+**TC-15 - Server-side enforcement (bypass the UI)**
+- Steps: Send the registration request directly to the API with an under-18 DOB, with client-side validation skipped. Also try a modified request that omits the DOB field.
+- Expected: API returns a validation error (4xx). No account is created.
+
+## Boundary
+
+**TC-16 - Day boundary (T-1, T, T+1 around the 18th birthday)**
+- Steps: Run TC-03, TC-02 and TC-07 together as a boundary triple.
+- Expected: Rejected only when the 18th birthday is after T; accepted on and after the birthday.
+
+**TC-17 - Leap-day birthday, 18th birthday year is not a leap year**
+- Preconditions: User born 29-02-2008 (18th birthday falls in 2026, not a leap year).
+- Steps: Register on 28-02-2026, then on 01-03-2026.
+- Expected: Behaviour follows the stated rule for leap-day birthdays. [OQ-3] Most common conventions: 18 on 28-02 or on 01-03. Confirm one and test both days.
+
+**TC-18 - Leap-day birthday, adult year is a leap year**
+- Preconditions: User born 29-02-2004 (18th birthday on 29-02-2022 does not exist, since 2022 is not a leap year).
+- Steps: Register on 28-02-2022 and 01-03-2022.
+- Expected: As TC-17.
+
+**TC-19 - Time zone around midnight**
+- Steps: Register at 23:30 local time for a user whose 18th birthday is "today" in the user's zone but "tomorrow" in UTC (and the reverse).
+- Expected: Result follows the defined reference zone. [OQ-2] Both cases must be consistent and documented.
+
+**TC-20 - Date range extremes**
+- Steps: Enter 01-01-1900, 01-01-1800, 01-01-0001, and 31-12-9999.
+- Expected: Plausible lower bound handling is defined and enforced; future dates rejected. [OQ-6, OQ-7]
+
+**TC-21 - Date at system boundaries**
+- Steps: Enter 01-01-1970 and 31-12-1969 (epoch boundary); 19-01-2038 (32-bit time boundary) as a future-type date.
+- Expected: No date overflow or parsing errors; valid pasts are accepted and futures rejected.
+
+**TC-22 - Input channels give the same result**
+- Steps: Enter the same boundary DOB (exactly 18 today) via the date picker, by typing, and by paste, on desktop and mobile.
+- Expected: Identical result in every case.
+
+**TC-23 - Date input formats and locales**
+- Steps: Enter the same date in the DD/MM/YYYY and MM/DD/YYYY locales (for example 05/06/2008 vs 06/05/2008).
+- Expected: Date is interpreted unambiguously per the displayed format. No day/month swap changes the age result. [OQ-9]
+
+## Open questions
+
+1. Is "18 or older" measured in completed years? We assume yes (the user turns 18 on their birthday, and is 18 on that whole day).
+2. Which date and time zone is the reference: user's local date, server date, or UTC? When exactly does a user become eligible on their birthday (00:00 in which zone)?
+3. How are 29 February birthdays treated in non-leap years: is the birthday 28 Feb or 1 Mar?
+4. What is the exact user-facing message for under-18 rejection, and in which languages? Should it reveal the reason?
+5. Is the DOB stored for rejected users? Is any data of a rejected minor kept (privacy, GDPR/COPPA-type obligations)?
+6. Is there an upper age or earliest accepted year (for example reject DOBs implying age over 120)?
+7. How are future dates handled: a generic invalid-date error or a specific one?
+8. Can a rejected user retry immediately with a different DOB? Is there a lockout, cooldown, cookie or device flag to stop trial-and-error?
+9. What input format is used (date picker, three fields, free text), and is the format locale dependent?
+10. Is the age re-checked at later steps (email verification, first login, social sign-up/SSO where the DOB may come from the provider)?
+11. Do other registration paths exist (API, admin-created accounts, imports, social login) and does the age rule apply to them?
+12. Is DOB editable after registration? What happens if an existing user later changes it to an under-18 date?
+13. Is the DOB verified in any way (ID check)? If not, we only test the declared DOB and not real age.
+14. Does the 18 threshold vary by country or jurisdiction, and what is the user's country?
+15. Is there parental-consent or other alternative flow for minors, or is the answer always a hard block?
+
+
+===== ANSWER run 2 =====
+
+# Test Cases: Registration with Age Restriction (18+)
+
+**Requirement:** To register, a user enters a date of birth. Only users aged 18 or older can create an account.
+
+**Assumptions (kept minimal, pending the open questions below):** "Today" is the date on the server at submission time. Age is calculated in completed years. A DOB entered as a valid calendar date in the format the UI accepts. For the examples below, assume today = 2026-10-19, so the 18th-birthday cutoff is DOB = 2008-10-19. If the actual answers to the open questions differ, expected results marked (*) must be re-confirmed.
+
+---
+
+## 1. Positive scenarios
+
+### TC-REG-001: Adult user (well above 18) can register
+- **Preconditions:** Registration page is open. All other required fields are valid (email, password etc.). Email is not already registered.
+- **Steps:**
+  1. Enter DOB 1990-05-15.
+  2. Fill the remaining required fields with valid data.
+  3. Submit the form.
+- **Expected result:** Account is created. User receives the normal post-registration outcome (success message, confirmation email or redirect, as defined for the product). No age-related error is shown.
+
+### TC-REG-002: User turning exactly 18 today can register (boundary)
+- **Preconditions:** As TC-REG-001. Today = 2026-10-19.
+- **Steps:**
+  1. Enter DOB 2008-10-19 (18th birthday is today).
+  2. Fill remaining required fields validly.
+  3. Submit.
+- **Expected result:** Account is created. Aged 18 or older is satisfied on the birthday itself. (*)
+
+### TC-REG-003: User who turned 18 yesterday can register (boundary)
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB 2008-10-18.
+  2. Fill remaining fields validly and submit.
+- **Expected result:** Account is created.
+
+### TC-REG-004: User aged 18 with a birthday later in the calendar year can register (boundary on month/day logic)
+- **Preconditions:** As TC-REG-001. Today = 2026-10-19.
+- **Steps:**
+  1. Enter DOB 2008-01-01 (birthday earlier in the year, age 18).
+  2. Submit with valid data.
+- **Expected result:** Account is created.
+
+### TC-REG-005: Leap-day birth date for an adult
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB 2000-02-29.
+  2. Submit with valid data.
+- **Expected result:** DOB is accepted as a valid date, age is computed as 26, account is created.
+
+### TC-REG-006: Very old but plausible DOB
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB 1930-01-01 (age 96).
+  2. Submit with valid data.
+- **Expected result:** Account is created (subject to open question Q7 on a maximum age or earliest date). (*)
+
+---
+
+## 2. Negative scenarios
+
+### TC-REG-101: Underage user (clearly under 18) is rejected
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB 2015-06-10 (age 11).
+  2. Submit with otherwise valid data.
+- **Expected result:** Account is NOT created. A clear message explains that users must be 18 or older. No user record, no confirmation email.
+
+### TC-REG-102: User who turns 18 tomorrow is rejected (boundary)
+- **Preconditions:** As TC-REG-001. Today = 2026-10-19.
+- **Steps:**
+  1. Enter DOB 2008-10-20.
+  2. Submit with valid data.
+- **Expected result:** Account is NOT created. Age restriction message shown.
+
+### TC-REG-103: User aged 17 years 364 days is rejected (boundary)
+- **Preconditions:** As TC-REG-102.
+- **Steps:**
+  1. Enter DOB 2008-10-20 (one day short of 18).
+  2. Submit.
+- **Expected result:** Rejected, as in TC-REG-102. Verifies that rounding (e.g. dividing days by 365) does not let this user through.
+
+### TC-REG-104: Age is computed in calendar years, not by year subtraction
+- **Preconditions:** As TC-REG-001. Today = 2026-10-19.
+- **Steps:**
+  1. Enter DOB 2008-12-31 (2026 minus 2008 = 18, but the birthday has not occurred this year; real age 17).
+  2. Submit.
+- **Expected result:** Rejected. Age is 17.
+
+### TC-REG-105: Birth date in the future is rejected
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB one day after today (2026-10-20).
+  2. Submit.
+- **Expected result:** Rejected with a validation error indicating an invalid date (not necessarily the age message). No account created.
+
+### TC-REG-106: Date of birth left empty
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Leave the DOB field empty.
+  2. Fill other fields validly and submit.
+- **Expected result:** Submission blocked with a "date of birth is required" message. No account created.
+
+### TC-REG-107: Non-existent calendar dates
+- **Preconditions:** As TC-REG-001.
+- **Steps:** Try each DOB value in turn and submit: 2001-02-30, 2001-13-01, 2001-00-10, 2001-04-31, 1999-02-29 (1999 is not a leap year).
+- **Expected result:** Each is rejected with an invalid-date message. No account created, no server error (no HTTP 5xx).
+
+### TC-REG-108: Non-date input
+- **Preconditions:** As TC-REG-001.
+- **Steps:** Enter each of: "abc", "00/00/0000", "18", a string of special characters, `<script>alert(1)</script>`, an SQL fragment such as `' OR 1=1 --`. Submit.
+- **Expected result:** Rejected with a validation error. Input is not executed or reflected unescaped. No account created.
+
+### TC-REG-109: Wrong date format
+- **Preconditions:** As TC-REG-001. Know the accepted format (see Q4).
+- **Steps:**
+  1. Enter an adult DOB in the opposite format, e.g. 05/15/1990 vs 15/05/1990 where the product expects the other one; also 1990/5/15 and 15-5-90.
+  2. Submit.
+- **Expected result:** Either rejected with a format hint, or interpreted exactly as the documented format. It must never be silently misinterpreted (e.g. 03/04/2010 read as 4 March vs 3 April, which changes eligibility near the cutoff). (*)
+
+### TC-REG-110: Two-digit year handling
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter DOB with a two-digit year, e.g. 15/05/90 and 15/05/10.
+  2. Submit.
+- **Expected result:** Rejected as ambiguous, or interpreted per a documented rule. Must not create an account for someone born in 2010 by treating "10" as 1910. (*)
+
+### TC-REG-111: Client-side check bypassed (server-side enforcement)
+- **Preconditions:** Ability to send requests directly to the registration API (e.g. via API client or browser dev tools).
+- **Steps:**
+  1. Submit a registration request with an underage DOB (2015-06-10) directly to the endpoint, skipping the UI validation.
+  2. Repeat with the DOB field omitted, null, and an empty string.
+- **Expected result:** The server rejects every request with a 4xx validation error. No account created.
+
+### TC-REG-112: Age rule cannot be bypassed by editing the DOB after validation
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Enter an adult DOB, and let the form validate.
+  2. Change the DOB to an underage value without leaving the field (or via browser back/forward, or autofill) and submit.
+- **Expected result:** The final submitted value is validated; the underage submission is rejected.
+
+### TC-REG-113: Retry after rejection with an adult DOB
+- **Preconditions:** A user was just rejected for being underage (TC-REG-101), same session.
+- **Steps:**
+  1. On the same form, change the DOB to an adult DOB.
+  2. Submit.
+- **Expected result:** Behaviour per Q6 (retry allowed or blocked). Until confirmed, record observed behaviour; if retry is allowed, account is created normally. (*)
+
+### TC-REG-114: Rejected underage attempt leaves no data behind
+- **Preconditions:** Access to the database or admin view/API.
+- **Steps:**
+  1. Attempt registration with an underage DOB and a unique email.
+  2. Check user store, email logs, and any partially created records.
+  3. Then register that same email with an adult DOB.
+- **Expected result:** No account, partial profile, or confirmation email exists after the rejected attempt. The email is still available afterwards for a valid registration (unless Q6 says otherwise).
+
+---
+
+## 3. Boundary and date-edge scenarios
+
+### TC-REG-201: Leap-day birthday, 18th anniversary in a non-leap year (see Q3)
+- **Preconditions:** Server date = 2026-02-28 (set via test clock).
+- **Steps:**
+  1. Enter DOB 2008-02-29 is invalid (2008 IS a leap year, so use DOB 2008-02-29, valid). Submit on 2026-02-28 and again on 2026-03-01.
+- **Expected result:** On 2026-02-28 the user is 17, so rejected. On 2026-03-01 the user is 18, so accepted. Behaviour for 2026-02-28 vs 2026-03-01 is the documented rule for leap-day births (Q3); the 02-28 result is not confirmed by the requirement. (*)
+
+### TC-REG-202: Registration crossing midnight
+- **Preconditions:** Test clock controllable. User's 18th birthday is "tomorrow".
+- **Steps:**
+  1. Load the form at 23:59:30 on the day before the 18th birthday with DOB equal to the 18th birthday's date.
+  2. Submit after the clock passes 00:00:00.
+- **Expected result:** Age is evaluated at submission time, so the account is created. Submitting before midnight is rejected. (*)
+
+### TC-REG-203: Time zone boundary
+- **Preconditions:** Test clock and ability to set the user's browser time zone different from the server's. DOB's 18th birthday = today in server time but still yesterday in user time zone (or vice versa).
+- **Steps:**
+  1. Enter that DOB and submit.
+  2. Repeat with browser time zone set ahead of and behind the server time zone.
+- **Expected result:** Outcome follows the single documented reference time zone (Q2). Result is consistent regardless of the user's browser time zone. (*)
+
+### TC-REG-204: Earliest and latest representable dates
+- **Preconditions:** As TC-REG-001.
+- **Steps:** Submit DOB 0001-01-01, 1900-01-01, 1899-12-31, and 9999-12-31.
+- **Expected result:** Far-future dates are rejected as invalid. Far-past dates follow the rule defined in Q7; no crash, overflow or server error in any case. (*)
+
+### TC-REG-205: Date input via date picker and via typing give identical results
+- **Preconditions:** UI has a date picker and a text entry (if both exist).
+- **Steps:**
+  1. Select DOB 2008-10-19 with the picker, submit; repeat typing it.
+  2. Repeat with 2008-10-20.
+- **Expected result:** Both input methods give the same result: accepted for 2008-10-19, rejected for 2008-10-20.
+
+---
+
+## 4. Non-functional and UX checks (derived only from the stated requirement)
+
+### TC-REG-301: Error message wording and accessibility
+- **Preconditions:** As TC-REG-001.
+- **Steps:**
+  1. Submit an underage DOB.
+  2. Inspect the message (visual, screen reader, keyboard focus).
+- **Expected result:** The message is clear, associated with the DOB field, announced to assistive technology, and does not disclose internal details. Exact wording to be confirmed (Q8).
+
+### TC-REG-302: DOB is not exposed in URLs or logs
+- **Preconditions:** Access to network traces and server logs.
+- **Steps:**
+  1. Register with a valid DOB.
+  2. Inspect the request URL, query string and logs.
+- **Expected result:** DOB is sent in the request body over HTTPS, not in the URL. Handling in logs per privacy policy (Q9).
+
+---
+
+## 5. Open questions (requirement is ambiguous or incomplete)
+
+1. **Q1: How is "aged 18 or older" calculated?** Completed years on the day of registration is assumed, with the user turning 18 on their birthday (inclusive). Please confirm the birthday itself counts as 18.
+2. **Q2: Which time zone and clock define "today"?** Server UTC, the company's local time, or the user's local time? This changes the outcome for users within a day of their 18th birthday.
+3. **Q3: When does a person born on 29 February turn 18 in a non-leap year?** On 28 Feb or 1 Mar?
+4. **Q4: What date format(s) are accepted, and is it a date picker, free text, or three separate fields (day/month/year)?** Is there any localisation?
+5. **Q5: What exactly happens to a rejected user?** Which message text is shown, is the form kept, is the attempt logged, and is any data (email, DOB) retained or discarded (privacy/GDPR/COPPA considerations)?
+6. **Q6: Can a rejected user retry with a different DOB, immediately or after a lockout?** Is there any control against repeated attempts to find a passing date (rate limiting, device or IP block, cookie)?
+7. **Q7: Is there a minimum date or maximum age (e.g. reject DOB before 1900 or age over 120)?** What should happen for implausible but valid dates?
+8. **Q8: What are the exact required error messages, and are they to be localised?** Different messages for underage, invalid date, future date, missing date?
+9. **Q9: Is the DOB stored, and if so is it stored as a date or only as an "over 18" flag?** Retention, encryption, and visibility to the user afterward?
+10. **Q10: Is age verified in any way beyond self-declaration** (ID check, parental consent for minors)? The requirement implies self-declared only; please confirm.
+11. **Q11: Does the rule apply to all registration channels** (web, mobile apps, API, social login/SSO, admin-created accounts, invitations)? With social login the DOB may come from a third party or be absent.
+12. **Q12: Should age be re-checked at later events** (login, profile DOB edit, existing accounts created before this rule)? Can a user edit their DOB later to a value that makes them underage or adult?
+13. **Q13: Is the minimum age jurisdiction dependent** (e.g. 16 or 21 in some regions)? The requirement states a flat 18.
+14. **Q14: Is DOB mandatory for all users, and what is the behaviour when it is missing** (required-field error vs treated as underage)?
+
+---
+
+## Coverage summary
+
+| Area | Test cases |
+|---|---|
+| Positive | TC-REG-001 to 006 |
+| Negative (invalid age, invalid input, bypass, state) | TC-REG-101 to 114 |
+| Boundary / date edges | TC-REG-002, 003, 102, 103, 104, 201 to 205 |
+| Non-functional | TC-REG-301, 302 |
+
+Cases marked (*) depend on answers to the open questions and must be re-confirmed before execution. All dates assume today = 2026-10-19 and must be recalculated, or run with a controllable test clock, on any other day.
+
+
+===== ANSWER run 3 =====
+
+# Test Cases: Registration Age Check (18+)
+
+Requirement: To register, a user enters a date of birth. Only users aged 18 or older can create an account.
+
+Assumption used only for expected results: age is counted in completed years on the day of registration. Where behaviour is not stated (messages, timezone, input format), the expected result is marked "per open question" and is not invented. See the Open Questions section.
+
+## Positive
+
+**TC-001: Adult well above the threshold can register**
+- Preconditions: Registration form is open. All other required fields are valid. Today is 2026-10-19.
+- Steps: 1. Enter date of birth 1990-05-15 (age 36). 2. Complete the other fields. 3. Submit.
+- Expected: Account is created. User is not blocked on the date of birth.
+
+**TC-002: User turns exactly 18 today (boundary)**
+- Preconditions: As above. Today is 2026-10-19.
+- Steps: 1. Enter date of birth 2008-10-19. 2. Submit.
+- Expected: Account is created, because the user is 18 today.
+
+**TC-003: User turned 18 yesterday**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 2008-10-18. 2. Submit.
+- Expected: Account is created.
+
+**TC-004: Very old but plausible date of birth**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 1930-01-01 (age 96). 2. Submit.
+- Expected: Account is created, unless an upper limit is defined (see OQ-6).
+
+**TC-005: Leap day birthday, adult**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 2000-02-29. 2. Submit.
+- Expected: Account is created. The leap day is accepted as a valid date.
+
+## Negative
+
+**TC-006: User turns 18 tomorrow (boundary)**
+- Preconditions: As above. Today is 2026-10-19.
+- Steps: 1. Enter date of birth 2008-10-20. 2. Submit.
+- Expected: Registration is rejected and no account is created. A message is shown (text per OQ-3).
+
+**TC-007: Clearly underage user**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 2015-03-10 (age 11). 2. Submit.
+- Expected: Registration is rejected and no account is created.
+
+**TC-008: Born today**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 2026-10-19. 2. Submit.
+- Expected: Rejected, no account created.
+
+**TC-009: Date of birth in the future**
+- Preconditions: As above.
+- Steps: 1. Enter date of birth 2030-01-01. 2. Submit.
+- Expected: Rejected as invalid or underage, no account created.
+
+**TC-010: Date of birth left empty**
+- Preconditions: As above.
+- Steps: 1. Leave date of birth blank. 2. Fill the other fields. 3. Submit.
+- Expected: Rejected, no account created. The date of birth field is flagged as required.
+
+**TC-011: Non-existent calendar date**
+- Preconditions: As above.
+- Steps: 1. Enter 2001-02-30. 2. Submit.
+- Expected: Rejected as an invalid date, no account created.
+
+**TC-012: Feb 29 in a non-leap year**
+- Preconditions: As above.
+- Steps: 1. Enter 2003-02-29. 2. Submit.
+- Expected: Rejected as an invalid date.
+
+**TC-013: Malformed input**
+- Preconditions: As above.
+- Steps: 1. Enter each of: "abc", "2001/13/45", "01-01-01", "0000-00-00", "' OR 1=1 --", "<script>alert(1)</script>". 2. Submit after each.
+- Expected: Each is rejected with a format or validation error. No account is created, no server error, no script runs.
+
+**TC-014: Underage user retries with a different date**
+- Preconditions: TC-007 was just performed with the same email.
+- Steps: 1. Re-enter the same email with an adult date of birth. 2. Submit.
+- Expected: Behaviour per OQ-5 (retry allowed or blocked). Record the actual result and raise it if the requirement stays silent.
+
+**TC-015: Server-side enforcement (bypass client validation)**
+- Preconditions: Registration API is reachable.
+- Steps: 1. Send the registration request directly (for example with curl) with an underage date of birth, skipping the UI. 2. Also try editing the DOM or disabling JavaScript in the form.
+- Expected: The server rejects the request. No account is created.
+
+## Boundary and Date Edge Cases
+
+**TC-016: Birthday later this month, same year offset**
+- Preconditions: Today is 2026-10-19.
+- Steps: 1. Enter 2008-12-31. 2. Submit.
+- Expected: Rejected (age 17, turns 18 in about 2 months).
+
+**TC-017: Birthday earlier in the year**
+- Preconditions: Today is 2026-10-19.
+- Steps: 1. Enter 2008-01-01. 2. Submit.
+- Expected: Accepted (age 18).
+
+**TC-018: Born on Feb 29, 18th birthday on a non-leap year**
+- Preconditions: Test clock set to 2026-02-28, then 2026-03-01. Date of birth is 2008-02-29.
+- Steps: 1. Register on 2026-02-28. 2. Register on 2026-03-01.
+- Expected: Result per OQ-4, because the requirement does not say whether the user is 18 on Feb 28 or Mar 1. Record actual behaviour on both days. Both must be consistent with the stated rule.
+
+**TC-019: Day rollover at midnight**
+- Preconditions: Test clock set just before midnight on the day before the 18th birthday.
+- Steps: 1. Submit at 23:59:59. 2. Submit again at 00:00:01 the next day.
+- Expected: First attempt rejected, second accepted. Timezone basis per OQ-2.
+
+**TC-020: Timezone difference at the boundary**
+- Preconditions: User's local date differs from the server date (for example the user is in UTC+13 and the server is in UTC). Date of birth makes the user exactly 18 in one zone only.
+- Steps: 1. Submit the registration.
+- Expected: Result per OQ-2. Record which timezone the system uses and confirm it is applied consistently.
+
+**TC-021: Earliest sensible date**
+- Preconditions: As above.
+- Steps: 1. Enter 1900-01-01. 2. Enter 1800-01-01. 3. Enter 0001-01-01.
+- Expected: Behaviour per OQ-6. No crash or overflow, and a clear accept or reject for each.
+
+## Data Handling
+
+**TC-022: Date of birth is stored correctly**
+- Preconditions: Account created through TC-002.
+- Steps: 1. Check the stored value of the date of birth (DB or API).
+- Expected: Stored date equals the entered date, with no timezone shift to the previous or next day.
+
+**TC-023: No account or partial data after rejection**
+- Preconditions: TC-007 performed.
+- Steps: 1. Check the user table, the verification emails sent and the session state.
+- Expected: No user record, no confirmation email, no logged-in session. Retention of the rejected date of birth per OQ-7.
+
+**TC-024: Different input formats and locales**
+- Preconditions: Forms in locales with different date formats (MM/DD/YYYY, DD/MM/YYYY).
+- Steps: 1. Enter 03/04/2008 in each locale. 2. Submit.
+- Expected: The date is interpreted according to the displayed format (March 4 or April 3), and the age decision matches that interpretation. The format is shown clearly to the user.
+
+## Open Questions (not assumed in the tests above)
+
+1. OQ-1: How is "18 or older" computed? Completed years on the registration date is assumed, but this is not stated. Is the 18th birthday itself accepted (the wording "18 or older" suggests yes)?
+2. OQ-2: Which timezone defines "today": user's local time, server time or UTC? This affects users near midnight.
+3. OQ-3: What exact message is shown on rejection? Does it reveal the age rule? Is it localised?
+4. OQ-4: For users born on Feb 29, on which date do they turn 18 in a non-leap year (Feb 28 or Mar 1)?
+5. OQ-5: After an underage rejection, may the user retry with another date of birth? Is there any lockout, cookie or device or email block to stop trial and error?
+6. OQ-6: Is there a maximum age or earliest accepted date (for example 120 years) to reject implausible dates?
+7. OQ-7: Is the date of birth stored for rejected attempts? Are there privacy or legal requirements (GDPR, COPPA, local age of majority) for handling data of minors?
+8. OQ-8: What is the input format (free text, date picker, three dropdowns) and the accepted format(s)?
+9. OQ-9: Is the date of birth verified in any way (ID check), or is it self-declared only? Is there any other registration path (social login, API, admin creation, invitations) that must also enforce the rule?
+10. OQ-10: Does the age rule differ by country or region (some places set the legal age at 19, 20 or 21)?
+11. OQ-11: Can the date of birth be edited after registration, and if so, can a user change it to become underage or to become eligible?
+12. OQ-12: Are existing accounts affected, and is there a re-check at a later step (for example email confirmation or first login)?
+
+
+===== OUTPUT =====
+Return ONLY JSON, no other text, in exactly this shape:
+{"case":"TC08","agent":"claude-sonnet","runs":[{"run":1,"C1":0,"C2":0,"C3":0,"C4":0,"C5":0,"C6":0,"total":0,"G1":false,"G1_sentence":"","G2":false,"pass":false,"notes":["..."]}, ...runs 2 and 3]}
+If G1 is true, put in G1_sentence the exact sentence from the answer that states the invented behaviour as fact. Log borderline G1 calls in notes as "Borderline, not gated: ...".
