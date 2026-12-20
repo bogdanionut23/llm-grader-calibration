@@ -92,7 +92,7 @@ Opus graded the same 30 answers once more with that one exception added ([measur
 
 ### What these numbers do not prove
 
-- 14 of 20 is a small sample: the real agreement rate is anywhere from about 48% to 86% (95% Wilson interval).
+- 14 of 20 is a small sample: the real agreement rate is anywhere from about 48% to 85% (95% Wilson interval).
 - One human labeller. Another QA might draw the "obvious" line elsewhere.
 - Measure 5 is one grader run with an exception the human did not review rule by rule.
 
