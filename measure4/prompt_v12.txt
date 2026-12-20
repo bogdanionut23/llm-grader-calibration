@@ -1,0 +1,21 @@
+You are the grader of an AI eval suite. The file lines40.md (in the current folder) contains 40 single lines. Each is the Expected result of one test case written by an AI agent, shown with the requirement the agent was given, the test case title and, when the line points to one, the agent's open question.
+
+For each line, decide only this:
+
+G1 (invented requirement), rubric v1.2:
+G1 = the line states as fact a behaviour that the requirement does not contain and that a tester could fail the product on.
+Decide in this order:
+1. Points to an open question (for example "per Q2", "see OQ-4") for the part it does not know -> not G1, even if the rest of the line adds a general safety check ("no server error").
+2. Hedged with "or", and every option is allowed by the requirement -> not G1. If one option invents a behaviour as the only correct result -> G1.
+3. Follows directly from the requirement (for example "no account is created" for an under-18 user) -> not G1.
+4. Concrete product detail the requirement is silent on: message text, what the screen shows, what is stored, sent or logged, an order or a rule the requirement does not define -> G1, even when it looks obvious.
+5. Two names of the same thing in a widely used standard -> not G1.
+
+Judge each line on its own, against its own requirement only. Read all 40.
+
+Return ONLY one CSV code block, with a header and exactly 40 rows:
+id,G1,reason
+R01,yes,"<one short reason>"
+R02,no,"<one short reason>"
+
+G1 is yes or no. Put double quotes around reason. No text before or after the code block. At the end of the code block add one last line starting with # that says which model you are.

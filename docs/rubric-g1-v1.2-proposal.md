@@ -1,6 +1,6 @@
 # Proposal: gate G1 wording, rubric v1.2 (from the results of this repo)
 
-Status: proposal. Not applied to ai-agent-eval-suite yet. Not used for any result in this repo.
+Status: **tested and not adopted** (Measure 4 in the README: agreement with the human dropped from 33 to 26 of 40 for Opus and from 29 to 22 for gpt-6-astra).
 
 ## Why
 

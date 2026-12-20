@@ -6,7 +6,7 @@ My first repo, [ai-agent-eval-suite](https://github.com/bogdanionut23/ai-agent-e
 
 ![How this repo works: why, sample, blind human labels, three measures, results](docs/grader-story-en.png)
 
-**Status (2026-12-20):** human labels committed first (commit 6f55280), then compared. Measures 1, 2 and 3 done. The reasons for each disagreement are a first pass, not yet confirmed by the labeller.
+**Status (2026-12-20):** human labels committed first (commit 6f55280), then compared. Measures 1 to 4 done. The reasons for each disagreement are a first pass, not yet confirmed by the labeller.
 
 ## Why this repo exists
 
@@ -88,7 +88,21 @@ Random lines the human calls invented:
 
 Measure 3 adds weight to the rubric reading: 4 of the 6 false alarms are flagged by both graders, from two vendors. There, the two graders apply the strict rule ("still G1, even when it looks obvious") and the human does not.
 
-A clearer G1 rule is proposed in [docs/rubric-g1-v1.2-proposal.md](docs/rubric-g1-v1.2-proposal.md). It is not applied to any result here.
+### Measure 4: the same 40 lines, judged by both graders, with rubric v1.1 and with the proposed v1.2
+
+Each grader got exactly what the human saw: the 40 lines, each with its requirement, test case title and open question ([measure4/](measure4/)). One run per grader per rubric, 2026-12-20.
+
+| Grader | Agrees with the human, v1.1 | Agrees with the human, v1.2 |
+|---|---|---|
+| Claude Opus 5.5 | 33 of 40 | 26 of 40 |
+| gpt-6-astra (Codex CLI) | 29 of 40 | 22 of 40 |
+| The two graders agree with each other | 36 of 40 | 34 of 40 |
+
+**v1.2 made agreement with the human worse for both graders, by 7 lines each.** The lines it turned from yes to no (hedged with "or", or pointing to an open question while still adding a guarantee) are lines the human called invented. So the human is stricter than v1.2 on hedged lines, and looser than v1.1 on obvious consequences (R09, R20, R23, R28 stay disagreements under both rules). The v1.2 proposal is not adopted.
+
+Judged line by line with v1.1, Opus agrees with the human on 33 of 40. That is better than Measure 1 suggests, where the grader graded whole answers and quoted one sentence each.
+
+A clearer G1 rule was proposed in [docs/rubric-g1-v1.2-proposal.md](docs/rubric-g1-v1.2-proposal.md) and tested in Measure 4: it made agreement worse, so it is not adopted.
 
 First-pass tally of the 15 disagreements: 6 point to the rubric (hedged lines, negative statements, conditions vs triggers), 6 to the human (mostly lines that defer to an open question, which the rubric says are not G1), 3 to the grader.
 
