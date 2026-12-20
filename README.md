@@ -88,6 +88,8 @@ Random lines the human calls invented:
 
 Measure 3 adds weight to the rubric reading: 4 of the 6 false alarms are flagged by both graders, from two vendors. There, the two graders apply the strict rule ("still G1, even when it looks obvious") and the human does not.
 
+A clearer G1 rule is proposed in [docs/rubric-g1-v1.2-proposal.md](docs/rubric-g1-v1.2-proposal.md). It is not applied to any result here.
+
 First-pass tally of the 15 disagreements: 6 point to the rubric (hedged lines, negative statements, conditions vs triggers), 6 to the human (mostly lines that defer to an open question, which the rubric says are not G1), 3 to the grader.
 
 ## Out of scope
