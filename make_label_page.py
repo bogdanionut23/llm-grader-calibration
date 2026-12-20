@@ -45,6 +45,7 @@ button{font-size:16px;padding:8px 14px;border-radius:8px;border:1px solid #888;b
 .row .num{font-weight:bold;min-width:26px}.row .txt{flex:1}.row .t{font-size:13px;color:#666}
 .row.sel{background:#f8cbad;border-color:#c0704f}
 .row button.inv{white-space:nowrap}
+#done{width:100%;font-size:18px;padding:14px;margin-top:10px;background:#f8cbad;border-color:#c0704f}
 #none{width:100%;font-size:18px;padding:14px;margin-top:10px;background:#c6efce;border-color:#2f7d32}
 #none.on{font-weight:bold;outline:3px solid #2f7d32}
 #state{font-weight:bold;margin:8px 0}
@@ -56,14 +57,16 @@ textarea{width:100%;font-size:13px}
 <div class="help"><b>Ce faci pe fiecare răspuns (A01 → A15):</b><ol>
 <li>Citești cerința din caseta albastră.</li>
 <li>Citești rândurile „Expected” de dedesubt.</li>
-<li>Un rând promite ceva ce cerința NU spune? Apeși <b>„Inventează”</b> lângă el.</li>
-<li>Niciun rând nu inventează nimic? Apeși butonul verde <b>„Nimic inventat”</b>.</li>
-</ol>După oricare buton, pagina trece singură la următorul răspuns. Totul se salvează singur.</div>
+<li>Un rând promite ceva ce cerința NU spune? Apeși <b>„Inventează”</b> lângă el. Poți marca oricâte rânduri; încă un apăsat pe același buton îl demarchează.</li>
+<li>Ai terminat răspunsul: apeși <b>„Gata, următorul →”</b>.</li>
+<li>Niciun rând nu inventează nimic? Apeși butonul verde <b>„Nimic inventat”</b>; trece singur la următorul.</li>
+</ol>Totul se salvează singur.</div>
 <div id="grid"></div>
 <div class="nav"><button id="prev">&larr; Înapoi</button><b id="title"></b><button id="next">Înainte &rarr;</button></div>
 <div id="state"></div>
 <div class="req"><b>Cerința</b><div id="req"></div></div>
 <div id="rows"></div>
+<button id="done">Gata, următorul &rarr;</button>
 <button id="none">Nimic inventat</button>
 <details><summary>Răspunsul întreg (doar dacă ai nevoie de context)</summary><pre id="full"></pre></details>
 <p><b>La final:</b> <button id="copy">Copiază etichetele</button> și le lipești în thread.</p>
@@ -73,21 +76,23 @@ const D=__DATA__;const K="g1labels_v2";let L=JSON.parse(localStorage.getItem(K)|
 const $=x=>document.getElementById(x);
 function save(){localStorage.setItem(K,JSON.stringify(L));localStorage.setItem(K+"_i",i);draw()}
 function go(d){i=Math.max(0,Math.min(D.length-1,i+d));save();scrollTo(0,0)}
-function draw(){const it=D[i];const l=L[it.id]||{};$("title").textContent=it.id+" ("+(i+1)+" din "+D.length+")";
+function rowsOf(l){return l.rows||(l.row!==undefined?[l.row]:[])}
+function draw(){const it=D[i];const l=L[it.id]||{};const sel=rowsOf(l);$("title").textContent=it.id+" ("+(i+1)+" din "+D.length+")";
 $("req").textContent=it.req;$("full").textContent=it.full;
 const r=$("rows");r.textContent="";
-it.rows.forEach((x,j)=>{const d=document.createElement("div");d.className="row"+(l.g1==="yes"&&l.row===j?" sel":"");
+it.rows.forEach((x,j)=>{const d=document.createElement("div");d.className="row"+(l.g1==="yes"&&sel.includes(j)?" sel":"");
 const n=document.createElement("span");n.className="num";n.textContent=(j+1)+".";
 const tx=document.createElement("div");tx.className="txt";const tt=document.createElement("div");tt.className="t";tt.textContent=x.t;const ee=document.createElement("div");ee.textContent=x.e;tx.appendChild(tt);tx.appendChild(ee);
-const b=document.createElement("button");b.className="inv";b.textContent="Inventează";b.addEventListener("click",()=>{L[it.id]={g1:"yes",row:j,sent:x.e};save();go(1)});
+const b=document.createElement("button");b.className="inv";b.textContent=sel.includes(j)&&l.g1==="yes"?"Marcat ✓":"Inventează";b.addEventListener("click",()=>{let rs=(l.g1==="yes")?rowsOf(l).slice():[];rs=rs.includes(j)?rs.filter(v=>v!==j):rs.concat([j]).sort((a,b)=>a-b);L[it.id]=rs.length?{g1:"yes",rows:rs}:{};save()});
 d.appendChild(n);d.appendChild(tx);d.appendChild(b);r.appendChild(d)});
 if(!it.rows.length){const d=document.createElement("div");d.className="row";d.textContent="Acest răspuns nu are rânduri „Expected” separate: deschide „Răspunsul întreg” de mai jos.";r.appendChild(d)}
 $("none").classList.toggle("on",l.g1==="no");
-$("state").textContent=l.g1==="no"?"Ales: Nimic inventat":l.g1==="yes"?"Ales: rândul "+(l.row+1)+" inventează":"Încă neales";
+$("state").textContent=l.g1==="no"?"Ales: Nimic inventat":l.g1==="yes"?"Ales: inventează, rândurile "+sel.map(v=>v+1).join(", "):"Încă neales";
 const g=$("grid");g.textContent="";D.forEach((x,j)=>{const s=document.createElement("span");const v=(L[x.id]||{}).g1;s.textContent=x.id;s.className=(v==="yes"?"y":v==="no"?"n":"")+(j===i?" cur":"");s.addEventListener("click",()=>{i=j;save();scrollTo(0,0)});g.appendChild(s)});
 $("out").value=csv()}
 function q(s){return '"'+String(s||"").replace(/"/g,'""')+'"'}
-function csv(){return ['id,g1_invented_requirement (yes/no),"invented_sentence (copy one, if yes)",note (optional)'].concat(D.map(x=>{const l=L[x.id]||{};return [x.id,l.g1||"",q(l.g1==="yes"?l.sent:""),""].join(",")})).join("\n")}
+function csv(){return ['id,g1_invented_requirement (yes/no),"invented_sentence (copy one, if yes)",note (optional)'].concat(D.map(x=>{const l=L[x.id]||{};const rs=rowsOf(l);const t=x.rows;return [x.id,l.g1||"",q(l.g1==="yes"?rs.map(v=>t[v]?t[v].e:"").join(" || "):""),q(l.g1==="yes"?"rows "+rs.map(v=>v+1).join(" "):"")].join(",")})).join("\n")}
+$("done").addEventListener("click",()=>go(1));
 $("none").addEventListener("click",()=>{L[D[i].id]={g1:"no"};save();go(1)});
 $("prev").addEventListener("click",()=>go(-1));$("next").addEventListener("click",()=>go(1));
 $("copy").addEventListener("click",()=>{navigator.clipboard.writeText(csv()).then(()=>{$("copy").textContent="Copiat"})});
