@@ -1,5 +1,7 @@
 # How to label (blind)
 
+> **Changed on 2026-12-20, before any label:** labelling now uses `label40.html` (40 single Expected lines, yes / no). The steps below are the original method for full answers, kept for the record. See the README, Method step 2.
+
 30 answers, A01 to A30, in the `answers/` folder. The order is shuffled.
 
 ## The one question per answer
