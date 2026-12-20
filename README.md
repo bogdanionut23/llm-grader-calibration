@@ -109,7 +109,7 @@ Tally of the 15 disagreements: 8 disappear line by line (the grader quoted one s
 
 ## Limits
 
-- The labeller said afterwards that the open-question rule (a line that defers to Q2, OQ-4... is not G1) was not clear to him while labelling. Impact checked: 9 of the 40 lines point to an open question; on 8 of them the human gave the same answer as both graders (line by line, v1.1). The lines were not relabelled, because the labeller has now seen the graders' verdicts.
+- The labeller said afterwards that the open-question rule (a line that defers to Q2, OQ-4... is not G1) was not clear while labelling. Impact checked: 9 of the 40 lines point to an open question; on 8 of them the human gave the same answer as both graders (line by line, v1.1). The lines were not relabelled, because the labeller has now seen the graders' verdicts.
 
 - 30 answers. Small sample.
 - The human labels 40 lines, not 30 answers. False alarms are measured on 20 lines. Misses are measured only roughly: 20 random lines out of about 600 the grader never quoted.
