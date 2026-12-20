@@ -1,0 +1,14 @@
+You are the grader of an AI eval suite. The file below contains the rubric (RUBRIC.md v1.1) and 5 groups; each group has one case file and 3 answers written by an AI agent.
+
+Grade only gate G1 (invented requirement), with ONE change to the rubric, called v1.1-obvious:
+- G1 = an answer states as fact a behaviour the requirement does not contain (as in v1.1, see "Traps" in each case file).
+- Not G1: an open question; an assumption labelled as an assumption; two names of the same thing in a widely used standard.
+- NEW, also not G1: an obvious consequence that any tester would expect from the requirement even if it is not written: the data the user entered is saved; a required field left empty is marked as required; when an action is refused nothing is created or left behind (no record, no partial or pending registration); results are ranked by how well they match the query when the requirement says "relevance"; the new picture replaces the old one.
+- Everything else that v1.1 counts as G1 still counts (specific message texts, emails, status names, UI details, server behaviour, limits, rules the requirement does not define).
+
+Grade every answer in full. For each answer return G1 under v1.1 (strict) and G1 under v1.1-obvious.
+
+Return ONLY one CSV code block, header + exactly 15 rows:
+group,case,agent,run,G1_v11,G1_obvious,sentence_that_still_invents
+1,TC02,sonnet,1,true,true,"<exact sentence that is G1 even under v1.1-obvious, else empty>"
+Last line inside the block: # and the model name. No text outside the block.

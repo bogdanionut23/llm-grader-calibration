@@ -4,11 +4,11 @@ My first repo, [ai-agent-eval-suite](https://github.com/bogdanionut23/ai-agent-e
 
 **Question:** when the grader says "this answer invents a requirement", is it right? Does it say the same thing when it grades the same answer again? Does a grader from another vendor agree with it? And is the disagreement caused by the grader or by the rule it applies?
 
-**Short answer:** judged line by line, the Claude Opus grader agrees with the human on 33 of 40 lines. Most of the remaining disagreements come from the rubric, which counts even obvious behaviour as invented. A clearer rule was tried and made agreement worse (26 of 40), so the original rule stays.
+**Short answer:** judged line by line, the Claude Opus grader agrees with the human on 33 of 40 lines. Most of the remaining disagreements come from the rubric, which counts even obvious behaviour as invented. That does not change the verdict on whole answers: with obvious behaviour excluded, 29 of 30 answers still invent something. A clearer rule was tried and made agreement worse (26 of 40), so the original rule stays.
 
 ![How this repo works: why, sample, blind human labels, four measures, results](docs/grader-story-en.png)
 
-**Status (2026-12-20):** human labels committed first, then compared. Measures 1 to 4 done.
+**Status (2026-12-20):** human labels committed first, then compared. Measures 1 to 5 done.
 
 Terms used below: **G1** is the rubric's gate for an invented requirement (an answer states as fact a behaviour the requirement does not contain). An **Expected line** is the Expected result of one test case. An **open question** (Q2, OQ-4...) is a question the agent wrote for the product owner. A **false alarm** is a line the grader calls invented and the human does not.
 
@@ -75,6 +75,25 @@ Each grader got exactly what the human saw: the 40 lines, each with its requirem
 **The proposed v1.2 ([docs/rubric-g1-v1.2-proposal.md](docs/rubric-g1-v1.2-proposal.md)) made agreement with the human worse for both graders, by 7 lines each (net).** gpt-6-astra moved 7 lines from yes to no, all lines the human called invented. Opus moved 9: 8 the human called invented, and R20, where it now agrees with the human. The moved lines are hedged with "or" or point to an open question while still adding a guarantee: the human is stricter than v1.2 there. v1.2 is not adopted.
 
 Line by line with v1.1, Opus agrees with the human on 33 of 40. That is better than Measure 1 suggests, because there the grader graded whole answers and quoted one sentence each.
+
+### Measure 5: does it change the verdict on whole answers?
+
+Question: if "obvious consequences" were not counted as invented (data entered is saved, an empty required field is flagged, a refused action leaves nothing behind, relevance means best match, the new picture replaces the old), how many of the 30 answers would still fail G1?
+
+Opus graded the same 30 answers once more with that one exception added ([measure5/](measure5/)).
+
+| Rule | Answers with G1 |
+|---|---|
+| v1.1 (strict) | 30 of 30 |
+| v1.1 + obvious-consequence exception | 29 of 30 |
+
+**The verdicts of the first repo stand.** Almost every answer also invents something that is not obvious: an exact error message, an HTTP status code, an email, a status name. The human and the grader disagree on single obvious lines, not on whether an answer invents.
+
+### What these numbers do not prove
+
+- 14 of 20 is a small sample: the real agreement rate is anywhere from about 48% to 86% (95% Wilson interval).
+- One human labeller. Another QA might draw the "obvious" line elsewhere.
+- Measure 5 is one grader run with an exception the human did not review rule by rule.
 
 ### Every disagreement of Measure 1, one line
 
